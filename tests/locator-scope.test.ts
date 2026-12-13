@@ -138,3 +138,44 @@ test('attachLocator：absence 的 scope 合法时，locator 上也带原 scope�
   assert.equal(locator!.scope, '2. 数据与方法：年级分布');
   assert.equal(locator!.quote, '', 'absence 的 quote 必须为空串，前端据此显灰不可点');
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S2（2026-12-13）：§ 后章节名必须真实存在
+// 这组钉住的是「旧实现只要见到 § 就判合法」这个旁路。
+// 它让「§999 不存在的章节」这种一眼假的声明也能通过——absence 的范围校验等于没有。
+// ─────────────────────────────────────────────────────────────────────────────
+
+test('T7：§ 后章节名不存在 → 判非法，且 reason 带出那个章节', () => {
+  const r = verifyAbsence(blocks(), '§999 不存在的章节', 2);
+  assert.equal(r.verified, null, 'absence 的契约仍然是 null，一字节不动');
+  // 前缀必须保留"scope 未落在已知章节"：rateOf 靠 === 'scope 合法' 判分子，
+  // 而 probe-stage4 与若干测试依赖这个子串，带前缀能同时满足两处。
+  assert.ok(r.reason.startsWith('scope 未落在已知章节'), `实际：${r.reason}`);
+  assert.ok(r.reason.includes('§999'), `reason 应指出是哪一块失败，实际：${r.reason}`);
+});
+
+test('T8：多章 § 中间夹一个不存在 → 整体判非法（不是"有一个对就行"）', () => {
+  const r = verifyAbsence(blocks(), '§2 数据与方法、§7 未来工作', 2);
+  assert.ok(r.reason.startsWith('scope 未落在已知章节'), `实际：${r.reason}`);
+  assert.ok(r.reason.includes('§7'), `应指出失败的是 §7，实际：${r.reason}`);
+});
+
+test('T9：子节号只校验顶层（护栏，防过度收紧）', () => {
+  // 【这条是护栏】grade.test.ts 与 locator-scope.test.ts 都要求 §3.2 合法。
+  // blocks[].section 只有顶层章节名（`3. 实验结果`），没有子节层级；
+  // 若有人"顺手"要求子节必须精确存在，会同时打红两条既有断言。
+  assert.equal(verifyAbsence(blocks(), '§3.2', 1).reason, 'scope 合法');
+});
+
+test('S2 连带：材料的章节名是中文数字（第三章）时，§3.2 仍须合法', () => {
+  // 【收紧旁路后立刻暴露的连带问题】旧实现里 § 无条件合法，所以从没碰到这个情形。
+  // 材料的章节名写成 `第三章 数据`（中文数字），模型写 scope 时几乎总是用阿拉伯数字。
+  const b: Block[] = [
+    { idx: 0, page: null, section: '第三章 数据', text: '采集数据。' },
+    { idx: 1, page: null, section: '第四章 结果', text: '结果如下。' },
+  ];
+  assert.equal(verifyAbsence(b, '§3.2', 0).reason, 'scope 合法', '三 与 3 必须视为同一章');
+  assert.equal(verifyAbsence(b, '§4', 1).reason, 'scope 合法');
+  // 但不存在的中文章号仍要挡住
+  assert.ok(verifyAbsence(b, '§七 未来工作', 0).reason.startsWith('scope 未落在已知章节'));
+});
