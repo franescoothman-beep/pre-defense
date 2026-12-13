@@ -254,6 +254,9 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
         dimension: c.dimension,
         risk: c.risk,
         verified: c.verified,
+        // S3：卡片要靠这两个字段决定写「查看原文」还是「看缺在哪」
+        locatorKind: c.locatorKind,
+        scope: c.scope ?? null,
         actionable: c.locatorKind === 'absence',
         question: h.question,
         why: h.why,
@@ -277,6 +280,8 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
           risk: c.risk,
           verified: c.verified,
           locator_kind: c.locatorKind,
+          // absence 的检索范围：卡片上要显示"查过哪些节"，缺了只能显示"未标注范围"
+          scope: c.scope ?? null,
           text: c.text,
           quote: c.quote,
           section: c.section,

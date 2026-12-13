@@ -566,3 +566,53 @@ test('报告 CSS：摘要块颜色只走 token，无十六进制', () => {
   const hex = block.match(/#[0-9a-fA-F]{3,8}/g) ?? [];
   assert.deepEqual(hex, [], `摘要块出现十六进制颜色：${hex.join(', ')}`);
 });
+
+// ─────────────────────── S3 · 首屏可行动化 ───────────────────────
+// 这一组钉住的是"首屏能不能点进去"与"卡片会不会复述"。
+// 只改报告页不给落地页认参数，深链就是死的——所以 T10 必须同时扫 doc 页。
+
+test('S3-T7：high_risk 快照必须带 verified / locatorKind / scope 三字段', () => {
+  // 【为什么这条必须有】只改前端的话，落库的 high_risk 里永远拿不到这三个字段，
+  // 卡片状态徽会一直显示「校验状态未知」，看起来像功能没做。
+  assert.match(endSrc, /verified:\s*c\.verified/, '模型路径要带 verified');
+  assert.match(endSrc, /locatorKind:\s*c\.locatorKind/, '模型路径要带 locatorKind');
+  assert.match(endSrc, /scope:\s*c\.scope/, 'absence 的检索范围要带出来');
+  // 兜底路径（模型降级）走 highRiskOf，同样要透出这三项
+  assert.match(endSrc, /scope:\s*c\.scope\s*\?\?\s*null/, '兜底路径也要传 scope');
+});
+
+test('S3-T8：首屏高风险条目带「查看原文」深链，且带 claim 定位键', () => {
+  assert.match(reportSrc, /className="gh-link"/, '首屏两条高风险必须可点');
+  assert.match(reportSrc, /claim=\$\{[^}]*claimId\}/, '深链要带 claim 参数');
+  assert.match(reportSrc, /#claim-\$\{[^}]*claimId\}/, '深链要有 hash');
+  // absence 没有原文可引：文案必须改口，不能给"高亮命中"的暗示
+  assert.match(reportSrc, /看缺在哪/, 'absence 的文案要区分');
+});
+
+test('S3-T9：优先复核卡不复述 text（避免与上方两条重复、撑高首屏）', () => {
+  const start = reportSrc.indexOf('className="glance-priority"');
+  assert.ok(start > 0, '优先复核卡必须在');
+  const block = reportSrc.slice(start, start + 4000);
+  // C2：卡内只放 why/suggestion/状态/按钮，不得出现 pick.text
+  assert.doesNotMatch(block, /pick\.text/, '卡片不许复述质疑点正文');
+  assert.match(block, /pick\.why/, '要放「为何值得核查」');
+  assert.match(block, /pick\.suggestion/, '要放「下一步」');
+});
+
+test('S3-T10：落地页认领深链参数（只改报告页会变成死链）', () => {
+  const docSrc = fs.readFileSync(path.join(ROOT, 'app', 'doc', '[id]', 'page.tsx'), 'utf8');
+  assert.match(docSrc, /sp\.get\('claim'\)/, '落地页要读 claim 参数');
+  assert.match(docSrc, /scrollIntoView\(\{\s*block:\s*'center'\s*\}\)/, '要滚到居中，不是顶对齐');
+  assert.match(docSrc, /id=\{`claim-\$\{c\.id\}`\}/, '卡片根元素要有 claim-* 锚点');
+  // Claim 类型必须带 id，否则拼不出锚点（也只按 blockIdx 定位会跳错同块第二条）
+  assert.match(docSrc, /^type Claim = \{\s*\n(?:[\s\S]{0,400}?)id: string;/m, 'Claim 类型要补 id');
+});
+
+test('S3-T12：优先复核卡跨两列（不改摘要块的 1.15fr/1fr 结构）', () => {
+  const start = reportCss.indexOf('.glance-priority');
+  assert.ok(start > 0, '卡片样式必须在');
+  const block = reportCss.slice(start, start + 400);
+  assert.match(block, /grid-column:\s*1\s*\/\s*-1/, '卡片要跨两列');
+  // 摘要块本身的两列比例不许动：它是页面骨架的一部分
+  assert.match(reportCss, /\.report-glance[\s\S]{0,200}?grid-template-columns:\s*minmax\(0,\s*1\.15fr\)\s*minmax\(0,\s*1fr\)/);
+});

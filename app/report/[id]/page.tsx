@@ -65,6 +65,10 @@ type HighRisk = {
   risk: number;
   /** 1 已核验 / 0 未通过逐字机检 / null absence */
   verified?: 0 | 1 | null;
+  /** 'quote' | 'absence'：决定深链文案是「查看原文」还是「看缺在哪」 */
+  locatorKind?: string;
+  /** absence 的检索范围 */
+  scope?: string | null;
   actionable: boolean;
   question?: string;
   why?: string;
@@ -438,7 +442,32 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                   <b className="gh-rank">{String(i + 1).padStart(2, '0')}</b>
                   <span className="gh-dim">{DIM_CN[h.dimension as Dim] ?? h.dimension}</span>
                   <span className="gh-risk">风险 {h.risk}/5</span>
+                  {/*
+                    【为什么这里必须标出校验状态】首屏是"看一眼就知道该干嘛"的地方。
+                    一条未通过逐字机检的条目，它的"风险 5/5"可能来自模型看错原文——
+                    不标注就等于把不可核实结论当成已证实结论推到最前面。
+                  */}
+                  {h.verified === 0 ? <span className="gh-badge">未核验</span> : null}
                   <p className="gh-text">{h.text ?? ''}</p>
+                  {/*
+                    C1 深链：跳到质疑点页并定位到这一条。
+                    dim 是收窄用途（复用已有的筛选器），claim 是定位键，
+                    hash 只是可复制/可后退的可读冗余。
+                    absence 没有原文可引，文案改成「看缺在哪」——不给"高亮命中"的假暗示。
+                  */}
+                  {ctx ? (
+                    <a
+                      className="gh-link"
+                      href={`/doc/${ctx.docId}?dim=${h.dimension}&claim=${h.claimId}#claim-${h.claimId}`}
+                      title={
+                        h.locatorKind === 'absence'
+                          ? `查过 ${h.scope ?? h.section ?? '未标注'}，没有可引用的句子`
+                          : '跳到原文页并展开这一句'
+                      }
+                    >
+                      {h.locatorKind === 'absence' ? '看缺在哪 →' : '查看原文 →'}
+                    </a>
+                  ) : null}
                 </li>
               ))}
               {high.length > 2 ? (
@@ -447,6 +476,14 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                 </p>
               ) : null}
             </ol>
+
+            {/*
+              ── 优先复核卡（S3-5，跨两列） ──
+              首屏回答"哪两条最危险"之后，还要回答"那我现在该干嘛"。
+              卡内只放模型给的三样（为何值得核查 / 下一步）+ 校验状态 + 查看原文，
+              **不复述 text**——上面两条 li 已经说过了，再说一遍只是把首屏撑高。
+            */}
+            <PriorityReviewCard high={high} docId={ctx?.docId ?? null} onOpen={openSource} />
           </section>
         ) : null}
 
@@ -1097,6 +1134,169 @@ function riskLevelCss(score: number): string {
   if (score >= 70) return ' is-high';
   if (score >= 40) return ' is-mid';
   return ' is-low';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S3 · 优先复核卡的选条口径
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 优先复核的选条依据（与 `lib/report.ts` 的同名类型保持一致）。
+ *
+ * 【为什么页面里要再写一份纯函数，而不是直接 import lib/report.ts】
+ * 页面是 client component，`lib/report.ts` 里有 `import type { Block }` 与
+ * 报告聚合的整套依赖；把它拉进客户端 bundle 不划算，也没必要。
+ * 但**口径必须与服务端一致**——服务端那份有单测钉着（tests/report.test.ts T1–T6），
+ * 这里只做同一套排序的等价实现，两边任一改动都要同步。
+ */
+type PriorityBasis = 'verified' | 'pending' | 'none';
+
+function pickPriorityReview<H extends { claimId: string; risk: number; verified?: 0 | 1 | null; suggestion?: string }>(
+  high: H[],
+): { pick: H | null; basis: PriorityBasis; verifiedScored: number; pending: number; alternates: H[] } {
+  const verified = high.filter((h) => h.verified === 1);
+  const pending = high.length - verified.length;
+  const byId = (a: H, b: H) => (a.claimId < b.claimId ? -1 : a.claimId > b.claimId ? 1 : 0);
+
+  if (verified.length > 0) {
+    const ordered = [...verified].sort((a, b) => {
+      if (b.risk !== a.risk) return b.risk - a.risk;
+      const aHas = (a.suggestion ?? '').trim().length > 0 ? 1 : 0;
+      const bHas = (b.suggestion ?? '').trim().length > 0 ? 1 : 0;
+      if (bHas !== aHas) return bHas - aHas;
+      return byId(a, b);
+    });
+    // 上界 2：首屏高度预算。再多会把摘要块撑出一屏。
+    return { pick: ordered[0] ?? null, basis: 'verified', verifiedScored: verified.length, pending, alternates: ordered.slice(1, 3) };
+  }
+
+  if (high.length > 0) {
+    const ordered = [...high].sort((a, b) => (b.risk !== a.risk ? b.risk - a.risk : byId(a, b)));
+    return { pick: ordered[0] ?? null, basis: 'pending', verifiedScored: 0, pending, alternates: [] };
+  }
+
+  return { pick: null, basis: 'none', verifiedScored: 0, pending: 0, alternates: [] };
+}
+
+/**
+ * 优先复核卡（S3-5）。
+ *
+ * 【为什么要有这一张卡】首屏两条 `<li>` 只说了"最危险的两条是什么"，
+ * 没回答"我现在该干嘛"。这张卡补的是**行动**：为何值得核查 + 下一步 + 去看原文。
+ *
+ * 【三条硬约束】
+ * 1. **不复述 `text`**：上面两条 li 已经念过一遍，重复只是把首屏撑高；
+ * 2. **状态必须显式**：待核验的条目要说「待核验 · 不计分」，不能让它看起来像已证实；
+ * 3. `why`/`suggestion` 为空时（报告模型降级）显示固定文案，**不许留白也不许编**。
+ */
+function PriorityReviewCard({
+  high,
+  docId,
+  onOpen,
+}: {
+  high: HighRisk[];
+  docId: string | null;
+  onOpen: (l: Locator) => void;
+}) {
+  // alternates 此处不用：卡片只留一行"另有 N 条"的计数，不逐条列出（首屏高度预算）
+  const { pick, basis, verifiedScored, pending } = pickPriorityReview(high);
+
+  if (basis === 'none' || !pick) {
+    // C8：空态也要有话说，不能让这块凭空消失
+    return (
+      <section className="glance-priority" aria-label="优先复核">
+        <div className="gp-head">
+          <b className="gp-title">优先复核</b>
+        </div>
+        <p className="gp-empty">本场没有可复核的高风险条目。</p>
+      </section>
+    );
+  }
+
+  const isAbsence = pick.locatorKind === 'absence';
+  const isPending = basis === 'pending';
+  const hasWhy = Boolean((pick.why ?? '').trim());
+  const hasNext = Boolean((pick.suggestion ?? '').trim());
+  const fallback = '本条没有模型建议（报告模型降级时）· 可直接查看原文';
+
+  return (
+    <section className="glance-priority" aria-label="优先复核">
+      <div className="gp-head">
+        <b className="gp-title">优先复核</b>
+        <span className="gp-dim">{DIM_CN[pick.dimension as Dim] ?? pick.dimension}</span>
+        <span className="gp-risk">风险 {pick.risk}/5</span>
+        {/*
+          状态徽：三种情况分开写。
+          · 已核验 → 「✓ 逐字命中」，与左栏 locator 按钮同一套话术
+          · 待核验 → 「待核验 · 不计分」，并说明它没进风险分分母（W1 口径）
+          · 字段缺失（旧报告）→ 「校验状态未知」，不许猜成已核验
+        */}
+        {pick.verified === 1 ? (
+          <span className="gp-state is-ok">✓ 逐字命中</span>
+        ) : pick.verified === 0 ? (
+          <span className="gp-state is-pending">待核验 · 不计分</span>
+        ) : pick.verified === null ? (
+          <span className="gp-state is-pending">缺失类 · 不计 quote 命中率</span>
+        ) : (
+          <span className="gp-state">校验状态未知</span>
+        )}
+      </div>
+
+      {/*
+        pending 态不许写「最该先改」：那条引文没通过机检，
+        风险分可能来自模型看错了原文。正确的动作是"先核实这条是否成立"。
+      */}
+      <p className="gp-lead">
+        {isPending
+          ? '先核实这条是否成立——它的引文没有通过逐字机检，因此没有进入材料风险分。'
+          : '这一条已通过逐字机检，是当前最值得先处理的高风险点。'}
+      </p>
+
+      {hasWhy ? <p className="gp-why">{pick.why}</p> : <p className="gp-why is-fallback">{fallback}</p>}
+      {hasNext ? <p className="gp-next">{pick.suggestion}</p> : null}
+
+      <div className="gp-actions">
+        {/* 卡内按钮走同页面板（快路径）：先看一眼再决定要不要去原文页 */}
+        {isAbsence ? (
+          <span className="gp-absence">
+            缺失类：查过 {pick.scope ?? pick.section ?? '未标注'}，没有可引用的句子
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="gp-open"
+            onClick={() =>
+              onOpen({
+                blockIdx: pick.blockIdx ?? -1,
+                page: pick.page ?? null,
+                section: pick.section ?? null,
+                quote: pick.quote ?? '',
+                kind: 'quote',
+                verified: pick.verified ?? null,
+              })
+            }
+          >
+            查看原文 →
+          </button>
+        )}
+        {/* 权威路径是深链：跨页、可复制、能看上下文 */}
+        {docId ? (
+          <a
+            className="gp-link"
+            href={`/doc/${docId}?dim=${pick.dimension}&claim=${pick.claimId}#claim-${pick.claimId}`}
+          >
+            {isAbsence ? '看缺在哪' : '在原文页中定位'}
+          </a>
+        ) : null}
+        {verifiedScored > 1 ? (
+          <span className="gp-alt">另有 {verifiedScored - 1} 条已核验高危</span>
+        ) : null}
+        {pending > 0 && !isPending ? (
+          <span className="gp-alt">· 另有 {pending} 条待核验</span>
+        ) : null}
+      </div>
+    </section>
+  );
 }
 
 /** 判分 5 档 → 轨迹圆点颜色（低分是危险的，用朱红；高分用竹青） */

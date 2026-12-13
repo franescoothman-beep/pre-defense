@@ -8,6 +8,7 @@ import {
   normalizePerformance,
   DIMENSIONS,
   deltaFor,
+  pickPriorityReview,
 } from '../lib/report.ts';
 import { overallOfCells as overallRisk } from '../lib/report.ts';
 
@@ -230,4 +231,70 @@ test('T6c：deltaFor 遇到 v1 前测 + v2a 后测 → 清空 risk 并标 calibe
   assert.ok(d, '对比本身要存在，claims 增删仍然可信');
   assert.equal(d!.risk.length, 0, '跨口径不许给分差');
   assert.equal(d!.caliberMismatch, true);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S3 · 优先复核选条（C3/C4/C7/C8）
+// 这组钉住的是"首屏推给你的那一条，凭什么值得你先看"。
+// 最危险的错误是把一条未核验的条目当成已证实结论推到最前面。
+// ─────────────────────────────────────────────────────────────────────────────
+
+const h = (claimId: string, risk: number, verified: 0 | 1 | null | undefined, suggestion = '') => ({
+  claimId,
+  risk,
+  verified,
+  suggestion,
+});
+
+test('S3-T1：有已核验条目时优先选已核验（哪怕它风险不是最高）', () => {
+  const r = pickPriorityReview([h('a', 5, null), h('b', 5, 1), h('c', 3, 1)]);
+  assert.equal(r.basis, 'verified');
+  assert.equal(r.pick?.claimId, 'b');
+  assert.equal(r.pick?.risk, 5);
+  assert.equal(r.verifiedScored, 2, 'b 与 c 都已核验');
+  assert.equal(r.pending, 1, 'a 是 absence/未核验');
+});
+
+test('S3-T2：一条都没核验 → basis=pending，且只取风险最高的那条', () => {
+  const r = pickPriorityReview([h('a', 4, null), h('b', 5, 0), h('c', 3, 0)]);
+  // 【这条最重要】不许把未核验条目说成"已证实"；UI 要据此改口为"先核实这条是否成立"
+  assert.equal(r.basis, 'pending');
+  assert.equal(r.pick?.claimId, 'b', 'pending 态取 risk 最高者');
+  assert.equal(r.verifiedScored, 0);
+  assert.equal(r.pending, 3);
+});
+
+test('S3-T3：旧报告缺 verified 字段 → 退化为 pending 且不抛错（C7）', () => {
+  const r = pickPriorityReview([h('a', 5, undefined), h('b', 4, undefined)]);
+  assert.equal(r.basis, 'pending', '缺字段不许当成已核验');
+  assert.equal(r.pick?.claimId, 'a');
+});
+
+test('S3-T4：同 risk 同 verified 时定序稳定（两次调用同一条）', () => {
+  const input = [h('zzz', 5, 1, ''), h('aaa', 5, 1, ''), h('mmm', 5, 1, '')];
+  const a = pickPriorityReview(input);
+  const b = pickPriorityReview([...input].reverse());
+  assert.equal(a.pick?.claimId, b.pick?.claimId, '顺序不同也必须选出同一条');
+  assert.equal(a.pick?.claimId, 'aaa', 'claimId asc 兜底');
+
+  // suggestion 非空优先于 claimId：有建议的那条更能直接行动
+  const withSug = pickPriorityReview([h('aaa', 5, 1, ''), h('zzz', 5, 1, '去补对照组')]);
+  assert.equal(withSug.pick?.claimId, 'zzz', '有建议的优先，即使 claimId 更大');
+});
+
+test('S3-T5：空数组 → 三态之 none，不造一条出来（C8）', () => {
+  assert.deepEqual(pickPriorityReview([]), {
+    pick: null,
+    basis: 'none',
+    verifiedScored: 0,
+    pending: 0,
+    alternates: [],
+  });
+});
+
+test('S3-T6：alternates 上界 2（首屏高度预算，C5）', () => {
+  const many = Array.from({ length: 8 }, (_, i) => h(`c${i}`, 5 - i * 0.1, 1 as const));
+  const r = pickPriorityReview(many);
+  assert.equal(r.verifiedScored, 8);
+  assert.ok(r.alternates.length <= 2, `alternates 最多 2 条，实际 ${r.alternates.length}`);
 });

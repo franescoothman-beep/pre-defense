@@ -561,7 +561,7 @@ export function coverageOf(
  * 因此不会出现"该维未覆盖、却靠一条假引文撑起高分"的矛盾。
  * 这里补 `verified` 是为了让界面能标出"这条没通过逐字机检"，读者一眼可分。
  */
-export function highRiskOf(claims: Array<ClaimRow & { text?: string; quote?: string; section?: string | null; page?: number | null; block_idx?: number }>, max = 8) {
+export function highRiskOf(claims: Array<ClaimRow & { text?: string; quote?: string; section?: string | null; page?: number | null; block_idx?: number; scope?: string | null }>, max = 8) {
   return [...claims]
     .sort((a, b) => b.risk - a.risk)
     .slice(0, max)
@@ -571,6 +571,10 @@ export function highRiskOf(claims: Array<ClaimRow & { text?: string; quote?: str
       risk: c.risk,
       /** 1 已核验 / 0 未通过逐字机检 / null absence（走 scope 校验，不进 quote 命中率） */
       verified: c.verified,
+      /** 'quote' | 'absence'：决定卡片写「查看原文」还是「看缺在哪」 */
+      locatorKind: c.locator_kind,
+      /** absence 的检索范围；quote 型为 null。卡片上要显示"查过哪些节" */
+      scope: c.scope ?? null,
       actionable: c.locator_kind === 'absence', // absence = 改材料即可消除
       quote: c.quote ?? '',
       section: c.section ?? null,
@@ -578,6 +582,75 @@ export function highRiskOf(claims: Array<ClaimRow & { text?: string; quote?: str
       blockIdx: c.block_idx ?? 0,
       text: c.text ?? '',
     }));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S3 · 优先复核（首屏可行动化）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 优先复核的选条依据。
+ *
+ * `verified` = 有已核验条目可用，`pick` 是其中风险最高的那条；
+ * `pending`  = 一条都没核验，只能给"先核实这条是否成立"，**不能**说成"最该先改"；
+ * `none`     = 本场没有高风险条目。
+ *
+ * 【为什么必须把三态摆出来，而不是永远挑 risk 最高】
+ * 一条未通过逐字机检的条目，其"风险 5/5"可能来自模型看错了原文。
+ * 把它标成"优先复核"却不说明它是待核验的，等于把不可靠结论包装成可执行结论——
+ * 这与 W1 把未核验引文逐出分母是同一条原则的界面侧落地。
+ */
+export type PriorityBasis = 'verified' | 'pending' | 'none';
+
+/**
+ * 从高风险清单里挑一条"优先复核"，并把依据一并交出去。
+ *
+ * 定序（C4）：
+ *   verified 态 → risk desc → suggestion 非空优先 → claimId asc
+ *   pending  态 → risk desc → claimId asc
+ *
+ * 【为什么 suggestion 非空要排在 claimId 之前】报告模型降级时 why/suggestion 全是空串，
+ * 此时"有建议的条目"比"没建议的条目"可执行得多；但两者风险相同时必须先看建议。
+ * 【为什么最后还要 claimId asc】没有这一层，两次调用可能给出不同的一条，
+ * 用户刷新一次就换一个"优先复核"，读起来像系统在乱跳。
+ */
+export function pickPriorityReview<
+  H extends { claimId: string; risk: number; verified?: 0 | 1 | null; suggestion?: string },
+>(
+  high: H[],
+): { pick: H | null; basis: PriorityBasis; verifiedScored: number; pending: number; alternates: H[] } {
+  const verified = high.filter((h) => h.verified === 1);
+  const pending = high.length - verified.length;
+
+  const byRiskThenId = (a: H, b: H) => {
+    if (b.risk !== a.risk) return b.risk - a.risk;
+    return a.claimId < b.claimId ? -1 : a.claimId > b.claimId ? 1 : 0;
+  };
+
+  if (verified.length > 0) {
+    const ordered = [...verified].sort((a, b) => {
+      if (b.risk !== a.risk) return b.risk - a.risk;
+      const aHas = (a.suggestion ?? '').trim().length > 0 ? 1 : 0;
+      const bHas = (b.suggestion ?? '').trim().length > 0 ? 1 : 0;
+      if (bHas !== aHas) return bHas - aHas;
+      return a.claimId < b.claimId ? -1 : a.claimId > b.claimId ? 1 : 0;
+    });
+    return {
+      pick: ordered[0] ?? null,
+      basis: 'verified',
+      verifiedScored: verified.length,
+      pending,
+      // 上界 2：首屏高度预算（C5）。再多会把摘要块撑出一屏。
+      alternates: ordered.slice(1, 3),
+    };
+  }
+
+  if (high.length > 0) {
+    const ordered = [...high].sort(byRiskThenId);
+    return { pick: ordered[0] ?? null, basis: 'pending', verifiedScored: 0, pending, alternates: [] };
+  }
+
+  return { pick: null, basis: 'none', verifiedScored: 0, pending: 0, alternates: [] };
 }
 
 /** 「该写没写」的占比 —— 实用价值里最值钱的一句 */

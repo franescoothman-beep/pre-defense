@@ -223,6 +223,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * 「未核验」角标：与左栏 risk-card 的未核验话术同义（都表示"引文没过逐字机检"）。
+ * 用朱红虚线框而不是实线：实线红在页面上已经专属于"已确认的高危"，
+ * 未核验的东西不该借那个颜色获取同等的确定性。
+ */
+.gh-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--red-deep);
+  border: 1px dashed var(--red-deep);
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.gh-text {
+  grid-column: 1 / -1;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink);
+  margin: 0;
+}
+
+/*
+ * 首屏深链：从"最危险的两条"直接跳到原文那一句。
+ * 与四维卡、看板格子三条入口指向同一页，心智统一（都落在 /doc/:id）。
+ */
+.gh-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--red);
+  text-decoration: none;
+  border-bottom: 1px solid var(--red-line);
+  padding-bottom: 1px;
+}
+
+.gh-link:hover {
+  color: var(--red-deep);
+  border-bottom-color: var(--red-deep);
+}
+
 .gh-text {
   grid-column: 1 / -1;
   font-size: 13.5px;
@@ -240,6 +284,158 @@
   color: var(--line-2);
   margin: 0;
   text-align: right;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * 优先复核卡（S3）—— 摘要块的第三行，跨两列
+ *
+ * 【为什么跨列而不是塞进右栏】它回答的是"那我现在该干嘛"，是整块摘要的行动出口；
+ * 塞进右栏会和"最危险的两条"抢同一列的宽度，把正文挤成三四个字一行。
+ * 跨列后窄屏（单列布局）自然退化为整行，不需要额外的媒体查询。
+ * ──────────────────────────────────────────────────────────────────────────── */
+.glance-priority {
+  grid-column: 1 / -1;
+  border: 1px solid var(--line);
+  /* 左侧朱红粗边：它是这一屏唯一的"行动"块，用位置+边线把它和两侧的信息块分开 */
+  border-left: 3px solid var(--red);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+  padding: 8px 11px 9px;
+}
+
+.gp-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.gp-title {
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
+
+.gp-dim,
+.gp-risk {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-risk {
+  color: var(--red-deep);
+}
+
+/*
+ * 校验状态徽。三态刻意用「线的形态」而不是颜色来区分：
+ *   已核验 → 实线墨色（确定）/ 待核验 → 虚线朱红深（存疑）/ 未知 → 浅灰虚线
+ *
+ * 【为什么不用 --green】C14 规定 risk 与 perf 不共用颜色映射，竹青专属于临场表现。
+ * 这张卡讲的是**材料风险**，让它的"已核验"借竹青，等于在风险侧偷偷引入了表现的色阶——
+ * tests/stage4-ui.test.ts:87-97 会当场拦下（本次实测就被拦了）。
+ * 而"实线 vs 虚线"本来就是「确定 vs 存疑」的通用视觉约定，不占任何颜色语义。
+ */
+.gp-state {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px dashed var(--line-2);
+  padding: 0 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.gp-state.is-ok {
+  color: var(--ink);
+  border: 1px solid var(--ink-2);
+  background: var(--paper-2);
+}
+
+.gp-state.is-pending {
+  color: var(--red-deep);
+  border: 1px dashed var(--red-deep);
+}
+
+.gp-lead {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin: 0 0 5px;
+}
+
+.gp-why,
+.gp-next {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+
+/* 模型降级时的那句固定文案：比正常建议浅一档，读起来像"系统说明"而非"模型判断" */
+.gp-why.is-fallback {
+  color: var(--muted);
+}
+
+.gp-next::before {
+  content: '下一步 · ';
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--red-deep);
+}
+
+.gp-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.gp-open {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+  background: var(--red);
+  border: 1px solid var(--red);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.gp-open:hover {
+  background: var(--red-deep);
+  border-color: var(--red-deep);
+}
+
+.gp-link {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--red);
+  text-decoration: none;
+  border-bottom: 1px solid var(--red-line);
+}
+
+.gp-alt,
+.gp-absence {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.gp-empty {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0;
 }
 
 /* ── 两栏 ── */

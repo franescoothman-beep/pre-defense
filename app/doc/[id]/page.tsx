@@ -15,6 +15,12 @@ import { useRouter } from 'next/navigation';
 import './doc.css';
 
 type Claim = {
+  /**
+   * 质疑点 id。`GET /api/docs/:id/claims` 是 `select *`，本来就带出来。
+   * 【为什么必须补这个字段】报告的「查看原文」深链定位键是 `#claim-{id}`；
+   * 只按 blockIdx 定位时，同一块里的第二条质疑会跳到第一条上——看起来"点错了"。
+   */
+  id: string;
   type: 'method' | 'engineering' | 'value';
   text: string;
   block_idx: number;
@@ -105,6 +111,10 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
     type: null,
   });
   const [reviseFrom, setReviseFrom] = useState<string | null>(null);
+  /** 从报告深链带过来的质疑点 id：落地后展开它的原文块并滚到居中 */
+  const [focusClaim, setFocusClaim] = useState<string | null>(null);
+  /** 深链的 claim 在本次 claims 里找不到（材料重抽过）时，给一句如实提示 */
+  const [focusMissing, setFocusMissing] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
   const [startErr, setStartErr] = useState<string | null>(null);
 
@@ -113,6 +123,8 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
     const dim = sp.get('dim');
     const type = sp.get('type');
     const revise = sp.get('revise');
+    // 【S3 深链】报告的「查看原文」带 claim=<id> 过来，落地后要展开该块并滚到居中
+    const claim = sp.get('claim');
     const isDim = (v: string | null): v is Claim['dimension'] =>
       v === 'logic' || v === 'evidence' || v === 'depth' || v === 'expression';
     const isType = (v: string | null): v is Claim['type'] =>
@@ -121,6 +133,7 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
       setFilter({ dim: isDim(dim) ? dim : null, type: isType(type) ? type : null });
     }
     if (revise) setReviseFrom(revise);
+    if (claim) setFocusClaim(claim);
   }, []);
 
   useEffect(() => {
@@ -142,6 +155,37 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
   useEffect(() => {
     if (docId) void load(docId);
   }, [docId, load]);
+
+  /**
+   * 深链落地：展开目标质疑点的原文块，并把它滚到视口居中。
+   *
+   * 【为什么按 claim id 找 block_idx，而不是直接把 blockIdx 塞进 URL】
+   * 报告里的 `blockIdx` 可能是 -1（模型没给位置，lib/locator.ts:197），
+   * 也可能是旧值（材料重抽过）。claim id 是唯一可信的定位键；
+   * 找不到就退化成"筛选到该维度"并如实提示，**不假装跳对了**。
+   *
+   * 【为什么用 scrollIntoView 而不是 scrollTo】目标卡片的位置随筛选/空列变化，
+   * 写死像素一定会漂；`block:'center'` 保证"这句话前后都有字"可读。
+   */
+  useEffect(() => {
+    if (!focusClaim || claims.length === 0) return;
+    const hit = claims.find((c) => c.id === focusClaim);
+    if (!hit) {
+      // 材料在出报告后被重新抽取过：claim id 已不存在。如实说明，不静默失败。
+      setFocusMissing(true);
+      return;
+    }
+    setFocusMissing(false);
+    if (hit.locator_kind !== 'absence') {
+      setOpen((s) => ({ ...s, [hit.block_idx]: true }));
+    }
+    // 等这一帧把卡片渲染出来再滚（展开原文会改变高度）
+    const raf = requestAnimationFrame(() => {
+      const el = document.getElementById(`claim-${focusClaim}`);
+      el?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [focusClaim, claims]);
 
   const extract = useCallback(async () => {
     if (!docId) return;
@@ -368,6 +412,21 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
               </div>
             ) : null}
 
+            {/*
+              深链的 claim 已不存在（出报告后材料被「重新抽取」过）。
+              这里如实说，而不是静默停在页面顶上让用户以为"点错了"。
+              退化为按维度筛选，是本页已有的能力，不新造一套定位。
+            */}
+            {focusMissing ? (
+              <div className="filterbar">
+                <span className="filter-bar-label">提示</span>
+                <span>这条质疑点已随材料重新抽取更新，已为你筛选到该维度</span>
+                <button className="toggle" onClick={() => setFocusMissing(false)} style={{ marginLeft: 'auto' }}>
+                  知道了
+                </button>
+              </div>
+            ) : null}
+
             <div className="cols">
               {(['method', 'engineering', 'value'] as const)
                 .filter((tp) => filter.type === null || filter.type === tp)
@@ -398,6 +457,8 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
                             <article
                               className={`card ${isAbsence ? 'absence-line' : 'quote-line'}`}
                               key={`${c.block_idx}-${c.text.slice(0, 8)}`}
+                              id={`claim-${c.id}`}
+                              data-focus={c.id === focusClaim ? '1' : undefined}
                             >
                               <p className="txt">{c.text}</p>
 

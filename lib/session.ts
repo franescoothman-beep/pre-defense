@@ -478,11 +478,17 @@ export type ClaimRowFull = {
   quote: string;
   locatorKind: 'quote' | 'absence';
   verified: 0 | 1 | null;
+  /**
+   * absence 的检索范围（quote 型为 null）。
+   * 【为什么必须带出来】报告的「优先复核」卡要写"查过哪些节，没有可引用的句子"；
+   * 缺这一列只能显示"未标注范围"——那等于把 absence 最有说服力的部分丢了。
+   */
+  scope: string | null;
 };
 
 export function loadClaimsOfDoc(docId: string): ClaimRowFull[] {
   const rows = q.all(
-    `select id, type, text, dimension, risk, block_idx, page, section, quote, locator_kind, verified
+    `select id, type, text, dimension, risk, block_idx, page, section, quote, locator_kind, verified, scope
      from claims where doc_id = ? order by risk desc`,
     docId,
   );
@@ -498,6 +504,7 @@ export function loadClaimsOfDoc(docId: string): ClaimRowFull[] {
     quote: String(r.quote ?? ''),
     locatorKind: String(r.locator_kind) as 'quote' | 'absence',
     verified: r.verified === null ? null : (Number(r.verified) as 0 | 1),
+    scope: r.scope === null || r.scope === undefined ? null : String(r.scope),
   }));
 }
 
