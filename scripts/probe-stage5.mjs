@@ -152,7 +152,9 @@ function recomputeRisk(docId) {
   db.close();
   const out = {};
   for (const r of rows) {
-    const w = r.locator_kind === 'absence' ? 0.8 : r.verified === 1 ? 1.0 : 0.5;
+    // v2a：未核验 quote 不进分子分母（null 表示"不参与计分"，不是权重 0）
+    const w = r.locator_kind === 'absence' ? 0.8 : r.verified === 1 ? 1.0 : null;
+    if (w === null) continue;
     (out[r.dimension] ??= { num: 0, den: 0 });
     out[r.dimension].num += w * ((r.risk - 1) / 4);
     out[r.dimension].den += w;

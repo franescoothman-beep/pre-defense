@@ -117,6 +117,25 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
   const payload = reportPayloadOf(row, reportId);
 
+  // ---------- 计分口径与计数条 ----------
+  //
+  // 【为什么口径判定放在读侧、而不是往 reports 表加列】
+  // 加列就要写 ensureColumn 迁移，而 material_risk 本身是 TEXT JSON——
+  // 把 scored/pending 塞进那个 JSON 内部就是零迁移路径（lib/db.ts 不用动）。
+  // 旧报告没有这两个字段，这里按 claims 兜底并把 caliber 报成 'v1'：
+  // 判据是「material_risk 里有任何一格缺 scored」，而不是看时间戳——
+  // 同一时刻落库的两份报告可能一个来自改口径前的代码。
+  const riskCells = payload.material_risk as Array<{ scored?: number; pending?: number; claims?: number }>;
+  const caliber = riskCells.some((c) => typeof c?.scored !== 'number') ? 'v1' : 'v2-verified-only';
+  const totals = riskCells.reduce(
+    (acc, c) => {
+      acc.scored += typeof c?.scored === 'number' ? c.scored : (c?.claims ?? 0);
+      acc.pending += typeof c?.pending === 'number' ? c.pending : 0;
+      return acc;
+    },
+    { scored: 0, pending: 0 } as { scored: number; pending: number },
+  );
+
   return Response.json({
     ok: true,
     reportId,
@@ -133,6 +152,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       mains: mainsDoneOf(turns),
       mainsPlanned: mainsNeededOf({ mode: session.mode, judges: Math.min(personas.length || matrix.judges, matrix.judges) }),
       dimensionLabel: DIMENSION_LABEL,
+      /**
+       * 「计分 N 条 / 待核验 M 条」的唯一来源。
+       * caliber 给页面一个判定依据：旧报告（v1 口径）显示分差时要说清"口径不同不比"。
+       */
+      totals: { scored: totals.scored, pending: totals.pending, caliber },
       /** 复练：本场是从哪一场复练出来的（null = 这是首场） */
       drillFrom: session.drillFrom,
       /** 质询风险看板：3 行（质疑类型）× 4 列（维度） */

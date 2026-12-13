@@ -190,6 +190,12 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
      * 两个概念用同一个变量，是这类矛盾最常见的来源。
      */
     const hasMaterialForDim = cell.risk_score !== null;
+    // 【2026-12-13 v2a】「有条目」与「有已核验条目」是两件事，必须分开判定：
+    // 旧实现用 risk_score !== null 同时表达两者，改口径后会出现
+    // "证据维 5 条质疑点 + 显示未覆盖"，读起来像系统坏了。
+    const hasClaims = cell.claims > 0;
+    const scoredOf = cell.scored ?? cell.claims;
+    const hasScored = scoredOf > 0;
     // 模型可能给一个材料里根本没有的维度（"编"），这里按"材料有没有这一维"拦掉
     const hasModelComment = Boolean(fromModel?.comment);
 
@@ -197,9 +203,12 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       ? gradeReportLocators(blocks, fromModel.locators)
       : [];
 
+    // 三分支：有分数且有模型评语 → 用模型；有条目但一条都没计分 → 专用事实句；无条目 → 模板句
     const comment = hasMaterialForDim && hasModelComment
       ? fromModel!.comment
-      : templateComment(dimension, cell.risk_score, cell.claims, cell.absence, hasMaterialForDim);
+      : hasClaims && !hasScored
+        ? unscoredComment(dimension, cell.claims, cell.absence)
+        : templateComment(dimension, cell.risk_score, cell.claims, cell.absence, hasMaterialForDim);
 
     return {
       dimension,
@@ -207,7 +216,13 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       risk_score: cell.risk_score, // 服务端聚合，模型无权改
       claims: cell.claims,
       absence: cell.absence,
-      covered: hasMaterialForDim,
+      /** 计分条数 / 待核验条数（v2a：未核验 quote 不进分子分母） */
+      scored: scoredOf,
+      pending: cell.pending ?? Math.max(0, cell.claims - scoredOf),
+      /** 「材料在这一维有没有质疑点」——与「有没有算进分」分离 */
+      covered: hasClaims,
+      /** 「这一维有没有已核验结论」，给 UI 区分「没问」与「问了但引文不成立」 */
+      scoredCovered: hasScored,
       /** 本场有没有在这一维上真的问过（与右栏同一口径，供看板与"覆盖缺口"使用） */
       askedInSession: askedDims.has(dimension),
       comment,
@@ -238,6 +253,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
         claimId: c.id,
         dimension: c.dimension,
         risk: c.risk,
+        verified: c.verified,
         actionable: c.locatorKind === 'absence',
         question: h.question,
         why: h.why,
@@ -405,6 +421,24 @@ function gradeReportLocators(
     });
   }
   return out;
+}
+
+/**
+ * 该维**有条目、但一条都没进计分**时的专用句。
+ *
+ * 【为什么非要有这一支】v2a 上线后，这一维会显示 risk_score=null 却没有 absence 之外的
+ * 其他解释，用户看到"证据维 5 条质疑点"旁边是"未覆盖"，第一反应是系统坏了。
+ * 这句话要同时说清三件事：条数是真实的、分数缺席是**口径**造成的、以及
+ * 「未核验 ≠ 零风险」——不核验不代表这条质疑不成立，只代表它没进这次的分母。
+ */
+function unscoredComment(dimension: Dimension, claims: number, absence: number): string {
+  const label = DIMENSION_LABEL[dimension];
+  return (
+    `${label}维度有 ${claims} 条质疑点` +
+    (absence > 0 ? `（其中 ${absence} 条是"该写没写"）` : '') +
+    '，但本次没有一条引文通过逐字机检，因此这一维不出风险分。' +
+    '未核验不等于零风险：这些质疑点仍然列在下方，可以点回原文人工复核。'
+  );
 }
 
 /**

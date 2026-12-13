@@ -39,7 +39,13 @@ type MaterialRisk = {
   risk_score: number | null;
   claims: number;
   absence: number;
+  /** 计分条数（v2a）。旧报告没有这个字段 */
+  scored?: number;
+  /** 待核验条数（v2a）。旧报告没有这个字段 */
+  pending?: number;
   covered: boolean;
+  /** 这一维有没有已核验结论（= 有分数），与 covered（有没有质疑点）是两件事 */
+  scoredCovered?: boolean;
   askedInSession?: boolean;
   comment: string;
   locators: Locator[];
@@ -57,6 +63,8 @@ type HighRisk = {
   claimId: string;
   dimension: string;
   risk: number;
+  /** 1 已核验 / 0 未通过逐字机检 / null absence */
+  verified?: 0 | 1 | null;
   actionable: boolean;
   question?: string;
   why?: string;
@@ -132,6 +140,8 @@ type Delta = {
   risk: DeltaRow[];
   perf: DeltaRow[];
   claims?: ClaimDiff;
+  /** 上一场报告是 v1 口径：跨口径不给风险分差 */
+  caliberMismatch?: boolean;
 };
 
 type ReportResp = {
@@ -163,6 +173,8 @@ type ReportResp = {
     board: BoardRow[];
     overallRisk: number | null;
     overallPerf: number | null;
+    /** 「计分 N / 待核验 M」的唯一来源；caliber 判定旧报告口径 */
+    totals?: { scored: number; pending: number; caliber: 'v1' | 'v2-verified-only' };
     mock: boolean;
   } | null;
 };
@@ -303,6 +315,10 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
   const board = ctx?.board ?? [];
   const delta = data.delta ?? null;
   const totalClaims = risk.reduce((s, r) => s + r.claims, 0);
+  // 「计分 N 条 / 待核验 M 条」：v2a 之后条数有两种口径，必须同时摆出来。
+  // 旧报告没有 scored/pending，退回 claims 兜底，此时不显示"待核验"（没有可信数据就不猜）。
+  const totals = ctx?.totals ?? null;
+  const pendingCount = totals?.pending ?? 0;
   const perfCovered = perf.filter((p) => p.score !== null).length;
   const empty = risk.length === 0 && perf.length === 0;
 
@@ -397,9 +413,19 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                       <i style={{ width: `${r.risk_score ?? 0}%` }} />
                     </span>
                     <span className="gd-n">
-                      {r.risk_score === null
+                      {/*
+                        三种状态必须写清，否则读者会把"没问"读成"没问题"：
+                          · 没条目            → 材料无此维
+                          · 有条目但无已核验  → 未核验（不能写成 0 分，也不能写成未覆盖）
+                          · 有分数            → N 条（其中待核验 M 条单列）
+                      */}
+                      {r.claims === 0
                         ? '材料无此维'
-                        : `${r.claims} 条${r.absence > 0 ? ` · 缺 ${r.absence}` : ''}`}
+                        : r.risk_score === null
+                          ? `${r.claims} 条 · 均未核验`
+                          : `${r.scored ?? r.claims} 条${(r.pending ?? 0) > 0 ? ` · 待核验 ${r.pending}` : ''}${
+                              r.absence > 0 ? ` · 缺 ${r.absence}` : ''
+                            }`}
                     </span>
                   </a>
                 );
@@ -546,7 +572,16 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                 {ctx?.overallRisk ?? '—'}
               </span>
               <span className="big-note">
-                {totalClaims} 条质疑点聚合 · 衡量材料，不衡量你
+                {/*
+                  【计数条】v2a 之后"共几条质疑点"不足以解释这个分数：
+                  未核验的引文不进分子分母。只写总数会让读者以为
+                  "20 条质疑点只算出 75 分"，而真相可能是其中 6 条没通过机检、根本没计分。
+                  所以这里同时给三个数字，且当 pending=0 时只留前两个（不制造无意义的 0）。
+                */}
+                {totals
+                  ? `计分 ${totals.scored} 条${pendingCount > 0 ? ` · 待核验 ${pendingCount} 条` : ''} · 共 ${totalClaims} 条质疑点`
+                  : `${totalClaims} 条质疑点聚合`}
+                {' · 衡量材料，不衡量你'}
               </span>
             </div>
 
@@ -554,13 +589,24 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
               <article key={r.dimension} className="risk-card">
                 <div className="risk-card-head">
                   <span className="risk-dim">{r.label}</span>
-                  {r.risk_score === null ? (
+                  {r.risk_score === null && r.claims === 0 ? (
                     <span className="risk-uncovered">材料无此维</span>
+                  ) : r.risk_score === null ? (
+                    /*
+                      这一支是 v2a 新增的第四种状态：「有条目，但没有一条已核验」。
+                      它与"材料无此维"完全不同——材料里确实有质疑点，只是引文没过逐字机检。
+                      写成"未覆盖"会让用户以为材料干净，恰恰掩盖了最该人工复核的那些条目。
+                    */
+                    <span className="risk-unscored" title="有条目，但本次没有一条引文通过逐字机检">
+                      未出分 · {r.claims} 条未核验
+                    </span>
                   ) : (
                     <>
                       <b className={`risk-score${riskLevelCss(r.risk_score)}`}>{r.risk_score}</b>
                       <span className="risk-claims">
-                        {r.claims} 条质疑点{r.absence > 0 ? ` · ${r.absence} 条可补` : ''}
+                        {r.scored ?? r.claims} 条计分
+                        {(r.pending ?? 0) > 0 ? ` · ${r.pending} 条待核验` : ''}
+                        {r.absence > 0 ? ` · ${r.absence} 条可补` : ''}
                       </span>
                     </>
                   )}
@@ -573,6 +619,17 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                 */}
                 {r.risk_score !== null && r.askedInSession === false ? (
                   <p className="risk-unasked">本场未问到这一维 · 切 full 档可覆盖</p>
+                ) : null}
+                {/*
+                  未核验条目的专用提示：它是"可行动"的。
+                  风险分缺席不代表这条质疑不成立，只代表它没进这次的分母——
+                  用户能做的是回头核对原文那一句，这句话必须显式说出来。
+                */}
+                {r.risk_score === null && r.claims > 0 ? (
+                  <p className="risk-unscored-note">
+                    未核验不等于零风险：这些质疑点的引文没有通过逐字机检，
+                    可能是模型看错了原文，也可能是原文措辞有出入。请点开原文人工核对。
+                  </p>
                 ) : null}
                 {r.risk_score !== null ? (
                   <div className="risk-bar" aria-hidden="true">
@@ -752,6 +809,17 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                   <b className="high-rank">{String(i + 1).padStart(2, '0')}</b>
                   <span className="high-dim">{DIM_CN[h.dimension as Dim] ?? h.dimension}</span>
                   <span className="high-risk">风险 {h.risk}/5</span>
+                  {/*
+                    【为什么不把未核验条目从高风险清单里删掉】
+                    highRiskOf 的语义是"最可能被追问崩的点"，而未核验的引文恰恰最该人工复核——
+                    它意味着模型可能看错了原文。把它藏起来，等于把"溯源可能失败"的风险一起藏起来，
+                    与"每条结论都能追回原文"的主张正好相反。正确的处理是留着并显式标注。
+                  */}
+                  {h.verified === 0 ? (
+                    <span className="high-unverified" title="这条引文没有通过逐字机检，请人工核对原文">
+                      未核验
+                    </span>
+                  ) : null}
                   {h.actionable ? <span className="high-actionable">改材料即可消除</span> : null}
                 </div>
                 <p className="high-text">{h.text ?? ''}</p>
@@ -877,17 +945,30 @@ function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) 
   const isRevise = delta.kind === 'revise';
   const rows = isRevise ? delta.risk : delta.perf;
   const claims = delta.claims;
-  const nothing = rows.length === 0 && (!claims || (claims.added.length === 0 && claims.removed.length === 0 && claims.riskUp.length === 0 && claims.riskDown.length === 0 && claims.absenceFilled === 0 && claims.absenceIntroduced === 0));
+  const nothing = !delta.caliberMismatch && rows.length === 0 && (!claims || (claims.added.length === 0 && claims.removed.length === 0 && claims.riskUp.length === 0 && claims.riskDown.length === 0 && claims.absenceFilled === 0 && claims.absenceIntroduced === 0));
 
   return (
     <section className="delta" aria-label="二练对比">
       <h2 className="report-col-title">
         {isRevise ? '材料风险分差' : '临场表现分差'}
         <span className="report-polarity">
-          {isRevise ? '负值 = 风险下降 = 改对了' : '正值 = 表现提升'}
+          {isRevise ? '负值 = 风险下降 = 本次改进' : '正值 = 表现提升'}
           {prevId ? ` · 对比上一场 ${prevId.slice(0, 8)}…` : ''}
         </span>
       </h2>
+
+      {/*
+        【跨口径保护】上一场报告产生于 v1 计分口径（未核验 quote 按 0.5 计过），
+        本场是 v2a。此时的差值不是"材料变好了"，是"换了一把尺子"——
+        同一句话在两个口径下会算出不同的分。宁可如实说不能比，也不能给一个假分差。
+      */}
+      {delta.caliberMismatch ? (
+        <p className="delta-caliber">
+          上一场报告使用的是旧的计分口径（未核验引文曾按半权计入），本场已改为「未核验不计分」。
+          两场的风险分不是用同一把尺子量出来的，因此这里不给分差——这是口径变更，不是材料改善。
+          下方"质疑点增删"仍然可比，因为它按文本对齐、与计分口径无关。
+        </p>
+      ) : null}
 
       {nothing ? (
         <p className="delta-empty">
@@ -927,7 +1008,14 @@ function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) 
           </p>
           {claims.removed.length > 0 ? (
             <div className="cd-group">
-              <span className="cd-label is-good">改掉了 {claims.removed.length} 条</span>
+              {/*
+                【文案铁律】不能写"改掉了"。
+                这组条目是"上一场有、这一场没再检出"，而"没再检出"至少有三种原因：
+                真的改了、模型这次没抽到、以及原句措辞变了导致文本对齐失败。
+                写成"改掉了"是把系统的一次检测结果冒充成用户的一次改动——
+                这比算错分更难解释，因为用户会拿它当验收凭据。
+              */}
+              <span className="cd-label is-good">本次未再检出 {claims.removed.length} 条</span>
               <ul>
                 {claims.removed.map((c, i) => (
                   <li key={`rm-${i}`}>

@@ -26,27 +26,42 @@ export type RiskCell = {
   risk_score: number | null; // 0-100，越大越危险；null = 该维未覆盖
   claims: number;
   absence: number;
+  /** 进分子分母的条数（已核验 quote + absence）。旧报告没有这个字段，读侧按 claims 兜底 */
+  scored?: number;
+  /** 该维有条目但没进分母的条数（= claims - scored）。旧报告没有这个字段 */
+  pending?: number;
 };
 
 /**
- * 权重：逐字命中的质疑最可信（1.0）；absence 是关于"该写没写"的判断，稍低（0.8）；
- * 未校验的引用说明模型可能看错了原文（0.5）。
+ * 权重：逐字命中的质疑最可信（1.0）；absence 是关于"该写没写"的判断，另有独立定价（0.8）。
+ *
+ * 【2026-12-13 口径变更（v2a）：未核验 quote 一律不计分】
+ * 旧口径给未核验的 quote 记 0.5 权重，看起来是"打折的可疑证据"，实际是个真缺陷：
+ * 权重在 num 与 den 里同时出现会被约掉，所以**单独一条未核验 quote 也能算出 100 分**。
+ * 一份材料里只要有一条引文没通过逐字机检，它就以满分姿态进入风险分，而页面上
+ * 同时写着"未核验"——这比漏算更糟：它把不可核实的结论包装成了最危险的结论。
+ *
+ * 返回 null 表示"不参与计分"，而不是返回 0：`den += 0` 行为等价，但写出来读不出意图，
+ * 评审读者容易误判成"还给了零权重参与"。用 null 让"这条被跳过"在代码里显式可读。
  */
-function weightOf(c: ClaimRow): number {
+function weightOf(c: ClaimRow): number | null {
   if (c.locator_kind === 'absence') return 0.8;
-  if (c.verified === 1) return 1.0;
-  return 0.5;
+  return c.verified === 1 ? 1.0 : null;
 }
 
 export function aggregateMaterialRisk(claims: ClaimRow[]): RiskCell[] {
   return DIMENSIONS.map((dimension) => {
     const rows = claims.filter((c) => c.dimension === dimension);
     if (rows.length === 0) {
-      return { dimension, risk_score: null, claims: 0, absence: 0 };
+      return { dimension, risk_score: null, claims: 0, absence: 0, scored: 0, pending: 0 };
     }
     let num = 0, den = 0;
+    let scored = 0;
     for (const c of rows) {
       const w = weightOf(c);
+      // 未核验 quote：分子分母都不进。这不是"权重为零"，是"这条不参与这次评分"。
+      if (w === null) continue;
+      scored += 1;
       num += w * ((c.risk - 1) / 4);
       den += w;
     }
@@ -55,6 +70,8 @@ export function aggregateMaterialRisk(claims: ClaimRow[]): RiskCell[] {
       risk_score: den > 0 ? Math.round((100 * num) / den) : null,
       claims: rows.length,
       absence: rows.filter((c) => c.locator_kind === 'absence').length,
+      scored,
+      pending: rows.length - scored,
     };
   });
 }
@@ -79,9 +96,13 @@ export function overallOfCells(cells: RiskCell[]): number | null {
   let num = 0;
   let den = 0;
   for (const c of cells) {
-    if (c.risk_score === null || c.claims <= 0) continue;
-    num += c.risk_score * c.claims;
-    den += c.claims;
+    // 【2026-12-13 v2a】权重从 claims 换成 scored。
+    // 旧报告没有 scored（v1 口径，未核验 quote 按 0.5 计过），此时退回 claims 保持原读数不变——
+    // 历史报告是证据，不能因为改了口径就把它的总分重算成另一个数。
+    const weight = c.scored ?? c.claims;
+    if (c.risk_score === null || weight <= 0) continue;
+    num += c.risk_score * weight;
+    den += weight;
   }
   return den > 0 ? Math.round(num / den) : null;
 }
@@ -111,6 +132,12 @@ export type Delta = {
   perf: Array<{ dimension: Dimension; prev: number; now: number; dir: -1 | 0 | 1; source: 'answer_diff' }>;
   /** 只有 revise 才有：两次材料之间质疑点的增删（换了材料才谈得上"改好了没有"） */
   claims?: ClaimDiff;
+  /**
+   * 上一场报告产生于 v1 计分口径（未核验 quote 按 0.5 计过），本场是 v2a。
+   * 此时 risk 数组被清空——跨口径比出来的分差不是"材料变好了"，是"换了一把尺子"。
+   * 「改掉了」比「没检出」更糟，所以宁可不比，也不能给一个假分差。
+   */
+  caliberMismatch?: boolean;
 };
 
 /**
@@ -191,6 +218,10 @@ export function parseRiskCells(raw: unknown): RiskCell[] | null {
       risk_score: typeof score === 'number' && Number.isFinite(score) ? score : null,
       claims: typeof o.claims === 'number' ? o.claims : 0,
       absence: typeof o.absence === 'number' ? o.absence : 0,
+      // 不补 0：undefined 是「这份报告产生于 v1 口径」的唯一凭据，
+      // 补 0 会让旧报告看起来像"一条都没计分"，二练对比会算出错的分差。
+      scored: typeof o.scored === 'number' ? o.scored : undefined,
+      pending: typeof o.pending === 'number' ? o.pending : undefined,
     });
   }
   return out.length > 0 ? out : null;
@@ -345,6 +376,28 @@ export function deltaFor(input: {
   if (input.kind === 'revise' && input.prevClaims && input.nowClaims) {
     delta.claims = claimDiffOf(input.prevClaims, input.nowClaims);
   }
+
+  // 【2026-12-13 v2a 连带修正：跨口径不比 risk】
+  //
+  // 为什么必须在出报告时判、不能留给 UI：revise 的分差是要落库的历史事实。
+  // 若把 v1 前测与 v2a 后测的差值直接写进去，用户会看到"改了材料风险降了 20 分"，
+  // 而真实原因是旧报告给未核验引文记过 0.5 权重。这比原漏洞更难解释——
+  // 用户无法从页面上看出这个数字换了尺子。
+  //
+  // 判据用「上一份报告的格子是否缺 scored」，与读接口 totals.caliber 同一依据：
+  // 一处口径只能有一个判定标准，否则两条路径早晚不一致。
+  // 注意 claims 增删（claimDiff）照旧给出：它按文本对齐、与计分口径无关，仍然可信。
+  if (input.kind === 'revise') {
+    const prevCaliberIsV1 = (parseRiskCells(input.prevReport.material_risk) ?? []).some(
+      (c) => c.scored === undefined,
+    );
+    const nowCaliberIsV2 = input.nowRisk.some((c) => c.scored !== undefined);
+    if (prevCaliberIsV1 && nowCaliberIsV2) {
+      delta.risk = [];
+      delta.caliberMismatch = true;
+    }
+  }
+
   return delta;
 }
 
@@ -371,6 +424,10 @@ export type BoardCell = {
   count: number;
   risk_score: number | null;
   absence: number;
+  /** 该格里进了分子分母的条数（v2a）。count 仍是全量，两者不同源是刻意的 */
+  scored: number;
+  /** 该格里没进分母的条数（未核验 quote） */
+  pending: number;
   /** 本场真的问到了其中几条（任何人问的都算）；0 表示这一格本场没被质询过 */
   asked: number;
   /** 占席评委**本人**追问到的条数（按 turn.personaId 归因；无席位时恒为 0） */
@@ -414,6 +471,10 @@ export type AskedAttribution = {
  * 【格子里的数字怎么算】
  * 与左栏 material_risk 用的是**同一个** aggregateMaterialRisk（同一套权重），
  * 所以看板上某一行的加权不会与左栏对不上：评委能拿 claims 复算。
+ *
+ * 【2026-12-13】count 与 risk_score 不是同源：count 是全量条数，分数只算已核验的
+ * （见 weightOf 的 v2a 注释）。`scored`/`pending` 把两个口径同时摆出来，
+ * 读者才不会把"3 条未核验"读成"算了 3 条"。
  */
 export function boardOf(
   claims: BoardClaim[],
@@ -442,6 +503,8 @@ export function boardOf(
         count: sub.length,
         risk_score: cell.risk_score,
         absence: cell.absence,
+        scored: cell.scored ?? sub.length,
+        pending: cell.pending ?? 0,
         // 本场问到 = 全场口径（任何人问过都算）；attribution 里的 asked = 这位评委本人问的
         asked: sub.filter((c) => askedClaimIds.has(c.id)).length,
         askedByJudge: askedBySeatJudge,
@@ -486,7 +549,18 @@ export function coverageOf(
   };
 }
 
-/** 高风险清单：按 risk 降序，absence 单独标（"该写没写"） */
+/**
+ * 高风险清单：按 risk 降序，absence 单独标（"该写没写"）。
+ *
+ * 【为什么这里**不**按 verified 过滤（与 00-执行方案 §W1 的措辞不同，以本处为准）】
+ * 01-技术实施规格 §S1.2 契约 7 已裁定：不过滤，只补 `verified` 字段。
+ * 理由是高危清单的语义是"最可能被追问崩的点"，而未核验的引文恰恰**最该人工复核**——
+ * 它意味着模型可能看错了原文，把这条藏起来等于把"溯源可能失败"的风险也藏起来，
+ * 与产品"每条结论都能追回原文"的主张正好相反。
+ * 真正的口径隔离发生在别处：未核验条目**不进风险分的分子分母**（weightOf 返回 null），
+ * 因此不会出现"该维未覆盖、却靠一条假引文撑起高分"的矛盾。
+ * 这里补 `verified` 是为了让界面能标出"这条没通过逐字机检"，读者一眼可分。
+ */
 export function highRiskOf(claims: Array<ClaimRow & { text?: string; quote?: string; section?: string | null; page?: number | null; block_idx?: number }>, max = 8) {
   return [...claims]
     .sort((a, b) => b.risk - a.risk)
@@ -495,6 +569,8 @@ export function highRiskOf(claims: Array<ClaimRow & { text?: string; quote?: str
       claimId: c.id,
       dimension: c.dimension,
       risk: c.risk,
+      /** 1 已核验 / 0 未通过逐字机检 / null absence（走 scope 校验，不进 quote 命中率） */
+      verified: c.verified,
       actionable: c.locator_kind === 'absence', // absence = 改材料即可消除
       quote: c.quote ?? '',
       section: c.section ?? null,

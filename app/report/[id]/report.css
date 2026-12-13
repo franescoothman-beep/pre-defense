@@ -331,6 +331,32 @@
   padding: 1px 7px;
 }
 
+/*
+ * 「有条目但未出分」：v2a 新增的第四种状态。
+ * 刻意不用 --line-2 的虚线（那是"材料里没有这一维"的灰），也不用朱红满分
+ * （那会读成"最危险"）。用一个中性的墨色实线框：它在说"这里有事，但这次没计价"。
+ */
+.risk-unscored {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+  margin-left: auto;
+  border: 1px solid var(--line-2);
+  background: var(--paper-2);
+  padding: 1px 7px;
+}
+
+/* 未核验条目的可行动提示：比普通说明重一档，因为它要求用户去做一件事 */
+.risk-unscored-note {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  border-left: 2px solid var(--line-2);
+  padding-left: 10px;
+  margin: 0 0 10px;
+}
+
 /* "本场未问到这一维"：有分但没答过 —— 与"材料无此维"是两件事，标注要能区分 */
 .risk-unasked {
   font-family: var(--font-mono);
@@ -659,6 +685,18 @@
   margin-left: auto;
   color: var(--green);
   border: 1px solid var(--green);
+  padding: 1px 7px;
+}
+
+/*
+ * 「未核验」角标：与「改材料即可消除」抢同一个 margin-left: auto 的位置，
+ * 所以这里**不给** margin-left:auto —— 让它紧跟在"风险 N/5"后面，
+ * 由后面那个 actionable 标签去顶右边。顺序在视觉上就说明了因果关系：
+ * 先看到"这条没核验"，再看它是不是"改材料即可消除"。
+ */
+.high-unverified {
+  color: var(--red-deep);
+  border: 1px dashed var(--red-deep);
   padding: 1px 7px;
 }
 
@@ -1155,6 +1193,16 @@
   line-height: 1.8;
   color: var(--muted);
   border-left: 2px solid var(--line-2);
+  padding-left: 12px;
+  margin: 0 0 12px;
+}
+
+/* 跨口径不能比：这不是"没有改善"，是"尺子换了"，所以用墨色实线而不是灰色虚线 */
+.delta-caliber {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink-2);
+  border-left: 2px solid var(--ink-2);
   padding-left: 12px;
   margin: 0 0 12px;
 }
