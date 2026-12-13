@@ -133,6 +133,27 @@ export type Delta = {
   /** 只有 revise 才有：两次材料之间质疑点的增删（换了材料才谈得上"改好了没有"） */
   claims?: ClaimDiff;
   /**
+   * 【2026-12-13 W4】改前 / 改后的**全场材料风险**总览。
+   *
+   * 为什么由后端算、前端不许重算：
+   *   报告页的 `ctx.overallRisk` 来自「从落库格子推导」（reports/[id]/route.ts），
+   *   DeltaBlock 若在页面里再算一遍 `overallOfCells`，就有了两套口径 ——
+   *   一处改了权重，两处数字就会在同屏上互相矛盾。
+   *   这两项由 `deltaFor` 用**同一次** `overallOfCells` 算好落库，
+   *   于是「改后总览」与页面顶部的大数字必然相等（有单测钉住）。
+   * null = 那一侧没有可计分的维度（不是 0 分）。
+   */
+  prevOverall?: number | null;
+  nowOverall?: number | null;
+  /**
+   * 可比较性说明（同屏四要素的第③项）。
+   * comparable = 两侧都有有效分数的维度交集数（0–4）；
+   * changed    = 其中真的变了的维度数（= risk.length）。
+   * 两个数都要给：只给 changed 会把"分数没变"误说成"不可比"。
+   */
+  comparable?: number;
+  changed?: number;
+  /**
    * 上一场报告产生于 v1 计分口径（未核验 quote 按 0.5 计过），本场是 v2a。
    * 此时 risk 数组被清空——跨口径比出来的分差不是"材料变好了"，是"换了一把尺子"。
    * 「改掉了」比「没检出」更糟，所以宁可不比，也不能给一个假分差。
@@ -271,10 +292,29 @@ export type ClaimDiff = {
   absenceFilled: number;
   /** 上次能引原文、这次反而引不出来了 */
   absenceIntroduced: number;
+  /**
+   * 【2026-12-13 W4】截断必须自证。
+   *
+   * 上面四个数组都被 `slice(0, maxItems)` 截过（默认 5 条），
+   * 但页面原来直接写 `claims.removed.length` → 说「7 条风险下调」时其实只列了 5 条。
+   * 少报不是"排版少一行"，是**陈述了错误的数字**：用户会以为只改了 5 条。
+   * 所以真实总数必须单独带出来，页面写「共 N 条 · 只列前 M 条」。
+   * `absenceFilled/absenceIntroduced` 本来就是真实总数（没被截断），不在此列。
+   */
+  addedTotal?: number;
+  removedTotal?: number;
+  riskUpTotal?: number;
+  riskDownTotal?: number;
 };
 
-/** 归一化：去掉空白与标点，只留文字主体（两次抽取的标点常不一样） */
-function claimKey(s: string): string {
+/**
+ * 归一化：去掉空白与标点，只留文字主体（两次抽取的标点常不一样）。
+ *
+ * 【为什么导出】W4 的人工复核表（report_reviews.claim_key）要用**同一个键**，
+ * 才能把「上一轮有、本轮未再检出」的条目稳定地对上。
+ * 若复核侧自己写一套归一化，两份代码早晚会不一致，表现为"复核结论偶尔丢失"。
+ */
+export function claimKey(s: string): string {
   return s.replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
@@ -345,6 +385,11 @@ export function claimDiffOf(
     riskDown: riskDown.slice(0, maxItems),
     absenceFilled,
     absenceIntroduced,
+    // 真实总数：页面要写「共 N 条 · 只列前 M 条」，不能拿数组长度当总数
+    addedTotal: added.length,
+    removedTotal: removed.length,
+    riskUpTotal: riskUp.length,
+    riskDownTotal: riskDown.length,
   };
 }
 
@@ -375,6 +420,23 @@ export function deltaFor(input: {
   const delta = computeDelta(input.kind, prevRisk, input.nowRisk, prevPerf, input.nowPerf);
   if (input.kind === 'revise' && input.prevClaims && input.nowClaims) {
     delta.claims = claimDiffOf(input.prevClaims, input.nowClaims);
+  }
+
+  // 【2026-12-13 W4】改前 / 改后总览 + 可比较性，一次算清并落库。
+  // 与页面顶部同一个函数（overallOfCells）、同一份格子，所以数字必然一致。
+  if (input.kind === 'revise') {
+    delta.prevOverall = prevRisk ? overallOfCells(prevRisk) : null;
+    delta.nowOverall = overallOfCells(input.nowRisk);
+
+    if (prevRisk) {
+      const prevByDim = new Map(prevRisk.map((c) => [c.dimension, c]));
+      const comparable = input.nowRisk.filter((c) => {
+        const p = prevByDim.get(c.dimension);
+        return p !== undefined && p.risk_score !== null && c.risk_score !== null;
+      }).length;
+      delta.comparable = comparable;
+      delta.changed = delta.risk.length;
+    }
   }
 
   // 【2026-12-13 v2a 连带修正：跨口径不比 risk】

@@ -111,12 +111,43 @@ test('服务端拦截已接进 POST /api/docs（不是只改前端）', () => {
   assert.ok(guardIdx < extractIdx, '演示守卫必须在解析之前（先拒掉，别白解析）');
 });
 
-test('前端：演示模式下必须置灰并禁用文件输入（不静默接手）', () => {
+test('前端：演示模式下是**白名单**而不是禁用（W4 改写：旧断言是本改动的直接阻碍）', () => {
+  // 【2026-12-13 W4 为什么必须改这条断言，而不是绕开它】
+  // 旧版本钉住的是 `disabled={mockMode}` —— 演示模式下把 file input 整体禁用。
+  // 那条断言在当时是对的（"不静默接手"），但加了改后稿之后它变成了**产品阻碍**：
+  // 前端全禁 → 改后样例没有入口，用户只能靠 URL 直达，revise 闭环在零 Key 下断掉。
+  // D2 的语义本来就是"白名单"而不是"禁用"：接受但会校验，选到别的文件由
+  // 服务端 checkDemoOnly 返回 E_MOCK_NOT_DEMO 并在 fail 区展示。
+  // 所以这里改成断言「不再禁用 + 有白名单说明 + 有两份入口」，
+  // 并把"服务端仍会拦"的静态证据保留在下面另一条用例里。
   const src = fs.readFileSync('app/upload/page.tsx', 'utf8');
-  assert.ok(/mockMode\s*\?/.test(src) || src.includes('mockMode'), '必须有演示模式标记');
-  assert.ok(src.includes('disabled={mockMode}'), 'file input 必须真正禁用，而不是只改文案');
-  assert.ok(/drop[^"]*disabled/.test(src) || src.includes('mockMode ? \' disabled\''), '上传区要进入 disabled 态');
-  assert.ok(src.includes('演示模式仅支持内置样例'), '必须有明确提示');
+  assert.ok(src.includes('mockMode'), '必须有演示模式标记');
+  assert.ok(
+    !src.includes('disabled={mockMode}'),
+    'file input 不能再被演示模式整体禁用 —— 否则改后样例没有入口（见注释）',
+  );
+  assert.ok(src.includes('演示模式只支持两份内置样例'), '必须说明白名单是哪两份');
+  assert.ok(src.includes('改后样例'), '必须点明改后样例的用途（改稿重审）');
+  // 拦到别的文件之后要给下一步：服务端会说明原因，前端负责展示
+  assert.ok(src.includes('E_MOCK_NOT_DEMO') || src.includes('fail'), '被拒时要有可读的失败展示');
+});
+
+test('前端：两份样例各自有入口（原版 / 改后），缺失的那份标可见', () => {
+  const src = fs.readFileSync('app/upload/page.tsx', 'utf8');
+  assert.ok(src.includes('demoSamples'), '要按 samples 清单渲染，而不是只取一份');
+  assert.ok(src.includes('slot === 1'), '改后样例要有自己的入口文案');
+  assert.ok(src.includes('is-missing') || src.includes('missing'), '缺失的那份要标出来，不能静默消失');
+});
+
+test('/api/demo：支持 ?slot= 且返回 samples 清单（改后样例靠它进得去）', () => {
+  const src = fs.readFileSync('app/api/demo/route.ts', 'utf8');
+  assert.ok(src.includes("searchParams.get('slot')"), '必须支持按槽位取');
+  assert.ok(src.includes('samples'), '必须返回清单，前端要同时列两条入口');
+  assert.ok(src.includes('E_BAD_SLOT'), '越界槽位要明确报错，而不是静默回退到 slot 0');
+  assert.ok(
+    src.includes('order by (select count(*) from claims c where c.doc_id = d.id) desc'),
+    '必须优先取 claims 最多的那条（按"最新"挑会选到 claims=0 的空壳）',
+  );
 });
 
 test('前端：拦住之后必须给下一步（不能被拦住却无路可走）', () => {

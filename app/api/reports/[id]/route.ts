@@ -11,6 +11,8 @@
 
 import { q } from '@/lib/db';
 import { reportPayloadOf, DIMENSION_LABEL, boardOf, overallOfCells, overallScoreOf } from '@/lib/report';
+// 【2026-12-13 W4】人工复核结论：独立于 reports 行（报告不可变，复核是事后追加的判断）
+import { reviewsForItems } from '@/lib/review';
 import { loadSession, loadPersonas, loadTurns, loadClaimsOfDoc, personaOfTurn } from '@/lib/session';
 import { MODE_MATRIX, mainsDoneOf, mainsNeededOf } from '@/lib/state';
 import { isMockMode } from '@/lib/demo';
@@ -187,6 +189,17 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         color: p.color,
       })),
       trajectory,
+      /**
+       * 【2026-12-13 W4】人工复核结论（只读）。
+       * 每条「本次未再检出」的条目由人判定：已解决 / 部分解决 / 仍未解决 / 未复核。
+       * 缺省一律 unreviewed —— 系统不许替用户下结论。
+       */
+      reviews: reviewsForItems(
+        reportId,
+        ((payload.delta as { claims?: { removed?: Array<{ text: string }> } } | null)?.claims?.removed ?? []).map(
+          (c) => ({ text: c.text }),
+        ),
+      ),
     },
     ...payload,
   });

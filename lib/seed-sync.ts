@@ -18,6 +18,11 @@
 // 两者一错位就变成「周评委在问兜底、许教授在问推广」，画面照样是错的。
 // 所以必须让席位序**回到录制时那一版**，也就是让库内分布回到种子。
 //
+// 【2026-12-13 W4：从「一份种子」扩到「按槽位各一份」】
+// 加了改后稿之后，同一个函数既要能对齐原版、也要能对齐改后稿。
+// 判据仍然是内容指纹（content_hash），只是现在要能回答「这份 doc 属于哪个槽位」。
+// 槽位判定统一走 lib/demo.ts 的 demoSampleByContentHash()，不在这里另写一套。
+//
 // 【只 UPDATE 两列、不删不插】
 // block_idx / quote / risk / verified 是锚点与机检结果，动了溯源就废；
 // 只改 dimension/type 这两个「可再判」的标签，且仅对内置样例生效。
@@ -25,9 +30,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { q, tx } from './db';
+import type { DemoSample } from './demo';
+import { DEMO_SAMPLES, demoSampleByFile } from './demo';
 
-/** 种子文件位置（相对仓库根；与 scripts/demo.mjs 用的是同一份） */
-export const SEED_PATH = path.join(process.cwd(), 'scripts', 'seed-demo-data.json');
+/** 种子文件：槽位 → 路径（相对仓库根；与 scripts/demo.mjs 用的是同一份） */
+export const SEED_PATHS: Record<0 | 1, string> = {
+  0: path.join(process.cwd(), 'scripts', 'seed-demo-data.json'),
+  1: path.join(process.cwd(), 'scripts', 'seed-demo-data.revised.json'),
+};
+
+/** 兼容旧引用：原版种子的路径 */
+export const SEED_PATH = SEED_PATHS[0];
 
 export type DemoSeed = {
   doc: {
@@ -45,53 +58,88 @@ export type DemoSeed = {
   }>;
 };
 
-let cachedSeed: DemoSeed | null = null;
+const cachedSeeds = new Map<0 | 1, DemoSeed | null>();
 
 /**
- * 读种子（惰性 + 进程内缓存）。
+ * 读某个槽位的种子（惰性 + 进程内缓存）。
  *
  * 缓存是安全的：种子是仓库资产，运行期不会变。
  * 读不到时返回 null（演示模式以外、或没把种子带上的部署），调用方一律当「不适用」处理。
  */
-export function demoSeed(): DemoSeed | null {
-  if (cachedSeed) return cachedSeed;
+export function demoSeed(slot: 0 | 1 = 0): DemoSeed | null {
+  if (cachedSeeds.has(slot)) return cachedSeeds.get(slot) ?? null;
+  const p = SEED_PATHS[slot];
   try {
-    cachedSeed = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8')) as DemoSeed;
-    return cachedSeed;
+    const seed = JSON.parse(fs.readFileSync(p, 'utf8')) as DemoSeed;
+    cachedSeeds.set(slot, seed);
+    return seed;
   } catch {
-    console.warn(`[seed-sync] 未找到种子文件：${SEED_PATH}（跳过维度对齐）`);
+    console.warn(`[seed-sync] 未找到种子文件：${p}（槽位 ${slot}，跳过维度对齐）`);
+    cachedSeeds.set(slot, null);
     return null;
   }
 }
 
+/** 全部可用的槽位（某份种子缺失时自动跳过） */
+export function availableSlots(): Array<0 | 1> {
+  return ([0, 1] as const).filter((s) => demoSeed(s) !== null);
+}
+
 /** 测试用：清缓存 */
 export function resetDemoSeedCache(): void {
-  cachedSeed = null;
+  cachedSeeds.clear();
 }
 
 /**
- * 这份材料是不是内置样例。
+ * 这份 doc 属于哪个槽位。
  *
  * 判据用**内容指纹**（与 lib/demo.ts 同一思路）：docId 每次上传都会变，
  * 只有文件字节的哈希是稳定的。也接受 docId 直接等于种子里记录的 id
  * （demo.mjs 灌种时用的就是它）。
+ *
+ * 返回 null 表示**不是内置样例**——真实模式上传自己的材料一律走到这里，
+ * 调用方必须当「不适用」处理，不许顺手对齐。
  */
-export function isDemoDoc(docId: string, seedIn?: DemoSeed | null): boolean {
-  const seed = seedIn ?? demoSeed();
-  if (!seed) return false;
-  const row = q.get('select id, content_hash from documents where id = ?', docId);
-  if (!row) return false;
-  if (String(row.id) === seed.doc.id) return true;
-  const live = row.content_hash === null || row.content_hash === undefined ? null : String(row.content_hash);
-  return Boolean(live && seed.doc.content_hash && live === seed.doc.content_hash);
+export function demoSlotOfDoc(docId: string): DemoSample | null {
+  const row = q.get('select id, name, content_hash from documents where id = ?', docId);
+  if (!row) return null;
+
+  // ① docId 直接命中某份种子的 doc.id（灌库时的路径）
+  for (const slot of availableSlots()) {
+    const seed = demoSeed(slot);
+    if (seed && String(row.id) === seed.doc.id) {
+      const byFile = demoSampleByFile(seed.doc.name);
+      if (byFile) return byFile;
+    }
+  }
+
+  // ② 按内容哈希反查（用户在前端重传同一份样例时的路径）
+  const hash = row.content_hash === null || row.content_hash === undefined ? null : String(row.content_hash);
+  if (!hash) return null;
+  for (const slot of availableSlots()) {
+    const seed = demoSeed(slot);
+    if (seed && seed.doc.content_hash && String(seed.doc.content_hash) === hash) {
+      const byFile = demoSampleByFile(seed.doc.name);
+      if (byFile) return byFile;
+    }
+  }
+  return null;
+}
+
+/** 这份材料是不是内置样例（任一槽位） */
+export function isDemoDoc(docId: string): boolean {
+  return demoSlotOfDoc(docId) !== null;
 }
 
 export type DimDrift = { id: string; dimension: string; type: string };
 
-/** 算出库内与种子的 (dimension,type) 漂移项（不写库，便于诊断脚本复用） */
-export function diffDemoClaimDims(docId: string, seedIn?: DemoSeed | null): DimDrift[] {
-  const seed = seedIn ?? demoSeed();
+/** 算出库内与某个槽位种子的 (dimension,type) 漂移项（不写库，便于诊断脚本复用） */
+export function diffDemoClaimDims(docId: string, slot?: 0 | 1): DimDrift[] {
+  const resolved = slot ?? demoSlotOfDoc(docId)?.slot ?? null;
+  if (resolved === null) return [];
+  const seed = demoSeed(resolved);
   if (!seed) return [];
+
   const liveRows = q.all('select id, dimension, type from claims where doc_id = ?', docId);
   const seedById = new Map(seed.claims.map((c) => [c.id, c]));
   const drift: DimDrift[] = [];
@@ -105,16 +153,15 @@ export function diffDemoClaimDims(docId: string, seedIn?: DemoSeed | null): DimD
 }
 
 /**
- * 把内置样例的 claim 维度/类型按种子对齐。
+ * 把内置样例的 claim 维度/类型按**自己槽位**的种子对齐。
  *
  * @returns 对齐了的条数；0 表示本就一致或不是内置样例；-1 表示执行失败（已回滚）
  */
 export function syncDemoClaimDims(docId: string): number {
-  const seed = demoSeed();
-  if (!seed) return 0;
-  if (!isDemoDoc(docId, seed)) return 0;
+  const sample = demoSlotOfDoc(docId);
+  if (!sample) return 0;
 
-  const drift = diffDemoClaimDims(docId, seed);
+  const drift = diffDemoClaimDims(docId, sample.slot);
   if (drift.length === 0) return 0;
 
   try {
@@ -128,4 +175,9 @@ export function syncDemoClaimDims(docId: string): number {
     console.warn('[seed-sync] 对齐 claim dimension/type 失败（已回滚，不影响真实模式）：', e);
     return -1;
   }
+}
+
+/** 全部槽位的种子文件名（测试与灌库脚本遍历用） */
+export function demoSampleFiles(): string[] {
+  return DEMO_SAMPLES.map((s) => s.file);
 }

@@ -17,6 +17,12 @@ import {
   type ClaimForPersona,
 } from '@/lib/prompts/personas.v1';
 import { MODE_MATRIX, type SessionMode } from '@/lib/state';
+// 【2026-12-13 W4】personas 必须按槽位显式给回放下标。
+// 不给的话游标是 `personas:${docId}`，而改后稿是新 docId → 游标从 0 起 →
+// 取到 slot 0 的人设（锚点是**原版** claim id）→ 三个 opening 全部落空 → 502 E_NO_ANCHOR。
+// 这个坑最阴的地方是「重抽一次之后又会偶发成功」，见 lib/demo.ts 的说明。
+import { mockBaseOf, isMockMode } from '@/lib/demo';
+import { demoSlotOfDoc } from '@/lib/seed-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -128,6 +134,11 @@ async function handleCreate(req: Request): Promise<Response> {
   }
 
   // 人设由模型生成，但 **color 由服务端按维度分配**（不让模型决定视觉）
+  //
+  // 【2026-12-13 W4】mock 下必须显式指定回放槽位：
+  //   replaySeq = mockBaseOf('personas', slot)
+  // 非内置样例（真实模式）→ 不传 replaySeq，保持真实路径零影响。
+  const demoSlot = isMockMode() ? (demoSlotOfDoc(docId)?.slot ?? null) : null;
   let out;
   try {
     out = await callLLM({
@@ -137,6 +148,7 @@ async function handleCreate(req: Request): Promise<Response> {
       user: buildPersonasUser(claims, matrix.judges),
       schema: PersonasSchema,
       temperature: 0.3,
+      ...(demoSlot === null ? {} : { replaySeq: mockBaseOf('personas', demoSlot) }),
     });
   } catch (e) {
     const err = e as { code?: string; message?: string };

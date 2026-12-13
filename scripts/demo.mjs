@@ -1,7 +1,7 @@
 // scripts/demo.mjs —— 跨平台启动 mock 演示模式（Windows 下 `set VAR=1&&next dev` 很容易写错）
 //
 // 【为什么这个脚本要在起服务前先"灌"内置样例】
-// 演示模式前端**禁用上传**（mockMode → input disabled，见 app/upload/page.tsx），
+// 演示模式前端**只接受内置样例**（服务端闸门 checkDemoOnly，见 lib/demo.ts），
 // 所以 fresh clone 的库是空的时，/api/demo 会返回 E_NO_DEMO_DOC ——
 // 用户点"用内置样例开始"，系统说"库里没有样例"，演示走不下去。
 //
@@ -11,7 +11,7 @@
 // 因此种子必须**原样保留真实抽取时的 claim id / block_idx / quote / dimension / risk**，
 // 这样运行时算出的席位与录制时完全一致，mock 回放才接得上。
 //
-// 灌库是幂等的：只有当库里没有「已抽 claims 的 sample-paper.docx」时才写入，
+// 灌库是幂等的：判断依据是「种子里的每个 claim id 是否都还在库里」，
 // 重启不会重复灌、也不会覆盖用户真实模式下上传的数据（演示模式根本不碰上传）。
 //
 // 【但"有 claims"不等于"能回放"】
@@ -20,6 +20,13 @@
 // 库里"有 17 条 claims"于是这里直接跳过，回放却一条都对不上 → 建会话 502 E_NO_ANCHOR。
 // 所以判据从"有没有 claims"升级成"**种子里的每个 claim id 是否都还在**"：
 // 少一个就按种子原样修复（只重写这个 demo 文档的 claims，不碰 blocks/documents）。
+//
+// 【2026-12-13 W4：从灌一份改成按槽位灌两份】
+// 加了「改后样例」之后，这里必须**遍历 DEMO_SAMPLES**，不能写死一个文件名。
+// 只灌原版的话，用户在报告页点「改完材料再看一次」会拿不到第二份样例，
+// revise 闭环在零 Key 下直接断掉 —— 而这正是 W4 要交付的东西。
+// 两份种子各自带**固定的 doc id 与 claim id**（见 scripts/make-revised-seed.mjs 的理由），
+// 所以这里不需要为"新 doc 发新 id"做任何事。
 //
 // 【为什么直接复用产品侧 lib/db.ts 建表】
 // 库表是 lib/db.ts 里"首次 q.* 调用时才建"的（懒连接，避开构建期多 worker 抢锁）。
@@ -50,11 +57,11 @@ const { q, tx } = await import('../lib/db.ts');
 // 维度对齐的实现在 lib/seed-sync.ts（与 app/api/docs/[id]/claims/route.ts 共用一份）：
 // 光在起服务时对齐不够 —— 服务跑起来之后用户在质疑点页点「重新抽取」，
 // 新抽出来的 dimension/type 会再次偏离种子，席位又漂。那个入口由路由自己调。
-const { syncDemoClaimDims } = await import('../lib/seed-sync.ts');
+const { syncDemoClaimDims, SEED_PATHS } = await import('../lib/seed-sync.ts');
+// 槽位表是唯一的事实源：灌哪几份、各自什么文件名，都以 DEMO_SAMPLES 为准
+const { DEMO_SAMPLES } = await import('../lib/demo.ts');
 
 const cwd = process.cwd();
-const SEED = path.join(cwd, 'scripts', 'seed-demo-data.json');
-const DEMO_NAME = 'sample-paper.docx';
 
 /**
  * 把库内 demo 文档各 claim 的 dimension/type 按种子对齐。
@@ -77,6 +84,28 @@ function syncClaimDimTypes(docId) {
 }
 
 function seedIfMissing() {
+  // 按槽位循环：原版 + 改后稿各灌一份。
+  // 某一份种子缺失只警告跳过、不阻断另一份 —— 否则"改后稿没生成"会让整个零 Key 演示都起不来，
+  // 而那份缺失其实是可修的（python scripts/make-revised-sample.py + node scripts/make-revised-seed.mjs）。
+  for (const sample of DEMO_SAMPLES) {
+    const seedPath = SEED_PATHS[sample.slot];
+    if (!fs.existsSync(seedPath)) {
+      console.warn(
+        `[demo] 槽位 ${sample.slot}（${sample.label}）的种子缺失：${seedPath}\n` +
+          `       跳过这一份。若需要改稿重审：\n` +
+          `         python scripts/make-revised-sample.py\n` +
+          `         node scripts/dump-revised-blocks.mjs\n` +
+          `         node scripts/make-revised-seed.mjs`,
+      );
+      continue;
+    }
+    seedOne(sample, seedPath);
+  }
+}
+
+function seedOne(sample, seedPath) {
+  const DEMO_NAME = sample.file;
+  const SEED = seedPath;
   if (!fs.existsSync(SEED)) {
     console.warn('[demo] 未找到 seed-demo-data.json，跳过内置样例灌库（零 key 演示可能走不通）。');
     return;
@@ -107,14 +136,16 @@ function seedIfMissing() {
       // 会和 personas.json 录制序错位（陈/许/周 → 落库只剩 1 位，verify-demo-loop 报锚点失配）。
       const n = syncClaimDimTypes(docId);
       if (n > 0) {
-        console.log(`[demo] 检测到维度分布漂移（${n} 条 dimension/type 与种子不符），已按种子对齐。`);
+        console.log(
+          `[demo] 槽位 ${sample.slot}（${sample.file}）：检测到维度分布漂移（${n} 条 dimension/type 与种子不符），已按种子对齐。`,
+        );
       } else {
-        console.log('[demo] 内置样例已就绪，跳过灌库。');
+        console.log(`[demo] 槽位 ${sample.slot}（${sample.file}）：已就绪，跳过灌库。`);
       }
       return;
     }
     console.log(
-      `[demo] 检测到锚点 id 漂移（种子 ${seed.claims.length} 条里有 ${missing.length} 条已不在库里），按种子修复 claims。`,
+      `[demo] 槽位 ${sample.slot}（${sample.file}）：检测到锚点 id 漂移（种子 ${seed.claims.length} 条里有 ${missing.length} 条已不在库里），按种子修复 claims。`,
     );
     try {
       tx(() => {
@@ -141,7 +172,9 @@ function seedIfMissing() {
           );
         }
       });
-      console.log(`[demo] 已按种子修复 ${seed.claims.length} 条 claims，personas 回放重新接得上。`);
+      console.log(
+        `[demo] 槽位 ${sample.slot}（${sample.file}）：已按种子修复 ${seed.claims.length} 条 claims，personas 回放重新接得上。`,
+      );
     } catch (e) {
       console.warn('[demo] 修复 claims 失败（已回滚，不影响真实模式）：', e?.message ?? e);
     }
@@ -200,7 +233,7 @@ function seedIfMissing() {
       }
     });
     console.log(
-      `[demo] 已灌入内置样例：${seed.blocks.length} 块 / ${seed.claims.length} 条 claims（零 key 演示可直接走通）。`,
+      `[demo] 槽位 ${sample.slot}（${sample.file}）：已灌入 ${seed.blocks.length} 块 / ${seed.claims.length} 条 claims。`,
     );
   } catch (e) {
     console.warn('[demo] 灌库失败（已回滚，不影响真实模式）：', e?.message ?? e);

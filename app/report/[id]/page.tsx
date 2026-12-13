@@ -17,7 +17,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import './report.css';
 
@@ -137,6 +137,15 @@ type ClaimDiff = {
   riskDown: Array<{ text: string; prevRisk: number; nowRisk: number }>;
   absenceFilled: number;
   absenceIntroduced: number;
+  /**
+   * 【2026-12-13 W4】上面四个数组都被截断过（默认 5 条），这些才是**真实总数**。
+   * 页面必须写「共 N 条 · 只列前 M 条」——拿数组长度当总数就是在陈述错误的数字。
+   * 旧报告没有这些字段，读侧退回数组长度（读数不变，只是不自证）。
+   */
+  addedTotal?: number;
+  removedTotal?: number;
+  riskUpTotal?: number;
+  riskDownTotal?: number;
 };
 
 type Delta = {
@@ -146,7 +155,37 @@ type Delta = {
   claims?: ClaimDiff;
   /** 上一场报告是 v1 口径：跨口径不给风险分差 */
   caliberMismatch?: boolean;
+  /** 改前 / 改后全场材料风险（后端算好落库，页面不重算） */
+  prevOverall?: number | null;
+  nowOverall?: number | null;
+  /** 两侧都有有效分数的维度数 / 其中真的变了的维度数 */
+  comparable?: number;
+  changed?: number;
 };
+
+/**
+ * 人工复核结论（W4-C）。
+ * 三态 + 未复核默认值；**默认必须是「未复核」**，不许预勾「已解决」——
+ * 系统只能说"这一轮没再抽到这条"，说"你修好了"要有人的判断。
+ */
+type ReviewVerdict = 'solved' | 'partial' | 'open' | 'unreviewed';
+
+type ReviewRow = {
+  claimKey: string;
+  verdict: ReviewVerdict;
+  note: string;
+  updatedAt: string | null;
+  text?: string;
+};
+
+const REVIEW_LABEL: Record<ReviewVerdict, string> = {
+  solved: '已解决',
+  partial: '部分解决',
+  open: '仍未解决',
+  unreviewed: '未复核',
+};
+
+const REVIEW_ORDER: ReviewVerdict[] = ['unreviewed', 'solved', 'partial', 'open'];
 
 type ReportResp = {
   ok?: boolean;
@@ -180,6 +219,11 @@ type ReportResp = {
     /** 「计分 N / 待核验 M」的唯一来源；caliber 判定旧报告口径 */
     totals?: { scored: number; pending: number; caliber: 'v1' | 'v2-verified-only' };
     mock: boolean;
+    /**
+     * 人工复核结论（W4-C）。只包含「本次未再检出」那一组的条目；
+     * 没写过行的条目由服务端补成 unreviewed，页面据此渲染四态开关的初始位置。
+     */
+    reviews?: ReviewRow[];
   } | null;
 };
 
@@ -595,7 +639,14 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
         ) : null}
 
         {/* ── 二练对比：revise 比风险 / drill 比表现（C17）── */}
-        {delta ? <DeltaBlock delta={delta} prevId={ctx?.drillFrom ?? null} /> : null}
+        {delta ? (
+          <DeltaBlock
+            delta={delta}
+            prevId={ctx?.drillFrom ?? null}
+            reportId={id ?? ''}
+            initialReviews={ctx?.reviews ?? []}
+          />
+        ) : null}
 
         <div className="report-cols">
           {/* ── 左栏：材料风险（risk_score 越大越糟） ── */}
@@ -978,14 +1029,99 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
  * 所以这里按 kind 分叉：revise 只出现风险行与质疑点增删；drill 只出现表现行。
  * **drill 永远不出现风险分差**（C17）——材料没换，那个差恒等于 0。
  */
-function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) {
+function DeltaBlock({
+  delta,
+  prevId,
+  reportId,
+  initialReviews,
+}: {
+  delta: Delta;
+  prevId: string | null;
+  reportId: string;
+  initialReviews: ReviewRow[];
+}) {
   const isRevise = delta.kind === 'revise';
   const rows = isRevise ? delta.risk : delta.perf;
   const claims = delta.claims;
-  const nothing = !delta.caliberMismatch && rows.length === 0 && (!claims || (claims.added.length === 0 && claims.removed.length === 0 && claims.riskUp.length === 0 && claims.riskDown.length === 0 && claims.absenceFilled === 0 && claims.absenceIntroduced === 0));
+
+  // 【2026-12-13 W4】截断必须自证：数组被 slice(0,5) 截过，真实总数在 *Total 里。
+  // 旧实现直接写 `claims.removed.length` → 说「改了 5 条」而真实是 7 条。
+  // 少报不是少一行排版，是**陈述了错误的数字**，用户会拿它当验收凭据。
+  // 旧报告没有这些字段 → 退回数组长度（读数不变，只是不自证）。
+  const totalOf = {
+    removed: claims?.removedTotal ?? claims?.removed.length ?? 0,
+    added: claims?.addedTotal ?? claims?.added.length ?? 0,
+    riskUp: claims?.riskUpTotal ?? claims?.riskUp.length ?? 0,
+    riskDown: claims?.riskDownTotal ?? claims?.riskDown.length ?? 0,
+  };
+  const truncated = Boolean(
+    claims &&
+      (totalOf.removed > claims.removed.length ||
+        totalOf.added > claims.added.length ||
+        totalOf.riskUp > claims.riskUp.length ||
+        totalOf.riskDown > claims.riskDown.length),
+  );
+
+  const nothing =
+    !delta.caliberMismatch &&
+    rows.length === 0 &&
+    (!claims ||
+      (totalOf.added === 0 &&
+        totalOf.removed === 0 &&
+        totalOf.riskUp === 0 &&
+        totalOf.riskDown === 0 &&
+        claims.absenceFilled === 0 &&
+        claims.absenceIntroduced === 0));
+
+  const showOverview = isRevise && !delta.caliberMismatch && delta.prevOverall !== undefined;
+
+  // ── 人工复核的三态状态机（W4-C） ────────────────────────────────────────
+  // 初始值取服务端给的 reviews（缺省 unreviewed）。
+  // 为什么不做乐观更新：这是"结论"，写失败却先显示已解决，比慢一点更糟。
+  const [reviews, setReviews] = useState<Record<string, ReviewVerdict>>(() => {
+    const m: Record<string, ReviewVerdict> = {};
+    for (const r of initialReviews) m[r.claimKey] = r.verdict;
+    return m;
+  });
+  const [saving, setSaving] = useState<string | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [saveErrFor, setSaveErrFor] = useState<string | null>(null);
+
+  /** 与后端 claimKey() 同源：去空白与标点。两边必须一致，否则复核结论会对不上条目。 */
+  const reviewKeyOf = (text: string) => text.replace(/[\s\p{P}\p{S}]/gu, '');
+  const reviewOf = (key: string): ReviewVerdict => reviews[key] ?? 'unreviewed';
+
+  const setReview = useCallback(
+    async (claimKey: string, verdict: ReviewVerdict) => {
+      if (!reportId) return;
+      setSaving(claimKey);
+      setSaveErr(null);
+      setSaveErrFor(null);
+      try {
+        const res = await fetch(`/api/reports/${reportId}/reviews`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ claimKey, verdict }),
+        });
+        const j = (await res.json()) as { ok?: boolean; message?: string; review?: { verdict?: ReviewVerdict } };
+        if (!res.ok || j.ok === false) throw new Error(j.message ?? `保存失败（${res.status}）`);
+        // 以服务端回传的值为准，不拿本地猜测覆盖
+        const saved = j.review?.verdict ?? verdict;
+        setReviews((prev) => ({ ...prev, [claimKey]: saved }));
+      } catch (e) {
+        setSaveErr((e as Error).message);
+        setSaveErrFor(claimKey);
+      } finally {
+        setSaving(null);
+      }
+    },
+    [reportId],
+  );
 
   return (
-    <section className="delta" aria-label="二练对比">
+    // id="delta" 让这个块可以被直接引用（探针与"四要素同屏"验收都指向它）；
+    // scroll-margin-top 是给顶部 54px 常驻横条留的位置，否则滚动过来标题会被遮住。
+    <section className="delta" id="delta" aria-label="二练对比">
       <h2 className="report-col-title">
         {isRevise ? '材料风险分差' : '临场表现分差'}
         <span className="report-polarity">
@@ -1004,6 +1140,41 @@ function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) 
           上一场报告使用的是旧的计分口径（未核验引文曾按半权计入），本场已改为「未核验不计分」。
           两场的风险分不是用同一把尺子量出来的，因此这里不给分差——这是口径变更，不是材料改善。
           下方"质疑点增删"仍然可比，因为它按文本对齐、与计分口径无关。
+        </p>
+      ) : null}
+
+      {/*
+        【四要素的 ①②：改前 / 改后总览】
+        数字由后端 deltaFor 用 overallOfCells 一次算好落库，**页面不重算**。
+        理由：ctx.overallRisk 是"从落库格子推导"，若这里再算一遍就有了两套口径——
+        一处改了权重，同屏两个数字当场互相矛盾。
+      */}
+      {showOverview ? (
+        <div className="delta-overview">
+          <span className="do-label">全部材料风险</span>
+          <span className="do-from">{delta.prevOverall ?? '—'}</span>
+          <span className="do-arrow">→</span>
+          <span className="do-to">{delta.nowOverall ?? '—'}</span>
+          {typeof delta.prevOverall === 'number' && typeof delta.nowOverall === 'number' ? (
+            <span className={`do-val ${delta.nowOverall < delta.prevOverall ? 'is-good' : delta.nowOverall > delta.prevOverall ? 'is-bad' : ''}`}>
+              {delta.nowOverall - delta.prevOverall > 0 ? '+' : ''}
+              {delta.nowOverall - delta.prevOverall}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/*
+        【四要素的 ③：可比性说明】
+        两个数都要给：comparable = 两侧都有有效分数的维度数，changed = 其中真的变了的。
+        只给 changed 会把"分数没变"误说成"不可比"——那是两种完全不同的结论。
+      */}
+      {isRevise && !delta.caliberMismatch && typeof delta.comparable === 'number' ? (
+        <p className="delta-comparable">
+          两侧都有有效分数的维度 <b>{delta.comparable}</b>/4，其中 <b>{delta.changed ?? rows.length}</b> 个发生变化
+          {typeof delta.comparable === 'number' && (delta.changed ?? rows.length) < delta.comparable
+            ? `（其余 ${delta.comparable - (delta.changed ?? rows.length)} 个分数没变，不是不可比）`
+            : ''}
         </p>
       ) : null}
 
@@ -1036,14 +1207,23 @@ function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) 
         </div>
       ) : null}
 
+      {/*
+        【四要素的 ④：质疑点增删】
+        计数一律走 *Total（真实总数），列表只显示前 5 条时显式写「只列前 N 条」。
+      */}
       {isRevise && claims ? (
         <div className="claim-diff">
           <p className="cd-sum">
             质疑点 <b>{claims.prevTotal}</b> → <b>{claims.nowTotal}</b> 条 · 两场都还在 {claims.kept} 条
-            {claims.absenceFilled > 0 ? ` · 补上原文 ${claims.absenceFilled} 条` : ''}
+            {claims.absenceFilled > 0 ? ` · 本条由缺失类变为可引原文 ${claims.absenceFilled} 条` : ''}
             {claims.absenceIntroduced > 0 ? ` · 反而引不出原文 ${claims.absenceIntroduced} 条` : ''}
           </p>
-          {claims.removed.length > 0 ? (
+          {truncated ? (
+            <p className="cd-trunc">
+              下面每组最多列 5 条；括号里的「共 N 条」是真实总数，不是列表长度。
+            </p>
+          ) : null}
+          {totalOf.removed > 0 ? (
             <div className="cd-group">
               {/*
                 【文案铁律】不能写"改掉了"。
@@ -1052,20 +1232,48 @@ function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) 
                 写成"改掉了"是把系统的一次检测结果冒充成用户的一次改动——
                 这比算错分更难解释，因为用户会拿它当验收凭据。
               */}
-              <span className="cd-label is-good">本次未再检出 {claims.removed.length} 条</span>
+              <span className="cd-label is-good">
+                本次未再检出 {totalOf.removed} 条
+                {totalOf.removed > claims.removed.length ? `（只列前 ${claims.removed.length} 条）` : ''}
+              </span>
               <ul>
-                {claims.removed.map((c, i) => (
-                  <li key={`rm-${i}`}>
-                    <span className="cd-dim">{DIM_CN[c.dimension as Dim] ?? c.dimension}</span>
-                    {c.text}
-                  </li>
-                ))}
+                {claims.removed.map((c, i) => {
+                  // 【每条都要有人工判定】系统只能说"这一轮没再抽到这条"，
+                  // 说"已解决"必须有人的判断 —— 所以默认值是「未复核」，不是「已解决」。
+                  const key = reviewKeyOf(c.text);
+                  const cur = reviewOf(key);
+                  return (
+                    <li key={`rm-${i}`}>
+                      <span className="cd-dim">{DIM_CN[c.dimension as Dim] ?? c.dimension}</span>
+                      {c.text}
+                      <span className="cd-review" role="group" aria-label="人工复核结论">
+                        {REVIEW_ORDER.map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            className={`rv-btn${cur === v ? ' is-on' : ''}${v === 'unreviewed' ? ' is-default' : ''}`}
+                            aria-pressed={cur === v}
+                            disabled={saving === key}
+                            onClick={() => void setReview(key, v)}
+                          >
+                            {REVIEW_LABEL[v]}
+                          </button>
+                        ))}
+                        {saving === key ? <span className="rv-hint">保存中…</span> : null}
+                        {saveErr && saveErrFor === key ? <span className="rv-err">{saveErr}</span> : null}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : null}
-          {claims.added.length > 0 ? (
+          {totalOf.added > 0 ? (
             <div className="cd-group">
-              <span className="cd-label is-bad">新出现 {claims.added.length} 条</span>
+              <span className="cd-label is-bad">
+                新出现 {totalOf.added} 条
+                {totalOf.added > claims.added.length ? `（只列前 ${claims.added.length} 条）` : ''}
+              </span>
               <ul>
                 {claims.added.map((c, i) => (
                   <li key={`ad-${i}`}>
@@ -1076,9 +1284,12 @@ function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) 
               </ul>
             </div>
           ) : null}
-          {claims.riskDown.length > 0 ? (
+          {totalOf.riskDown > 0 ? (
             <div className="cd-group">
-              <span className="cd-label is-good">风险下调 {claims.riskDown.length} 条</span>
+              <span className="cd-label is-good">
+                风险下调 {totalOf.riskDown} 条
+                {totalOf.riskDown > claims.riskDown.length ? `（只列前 ${claims.riskDown.length} 条）` : ''}
+              </span>
               <ul>
                 {claims.riskDown.map((c, i) => (
                   <li key={`dn-${i}`}>
@@ -1091,9 +1302,12 @@ function DeltaBlock({ delta, prevId }: { delta: Delta; prevId: string | null }) 
               </ul>
             </div>
           ) : null}
-          {claims.riskUp.length > 0 ? (
+          {totalOf.riskUp > 0 ? (
             <div className="cd-group">
-              <span className="cd-label is-bad">风险上调 {claims.riskUp.length} 条</span>
+              <span className="cd-label is-bad">
+                风险上调 {totalOf.riskUp} 条
+                {totalOf.riskUp > claims.riskUp.length ? `（只列前 ${claims.riskUp.length} 条）` : ''}
+              </span>
               <ul>
                 {claims.riskUp.map((c, i) => (
                   <li key={`up-${i}`}>

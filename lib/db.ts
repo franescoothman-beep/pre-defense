@@ -77,6 +77,21 @@ function open(): DatabaseSync {
   CREATE TABLE IF NOT EXISTS llm_logs(
     id TEXT PRIMARY KEY, phase TEXT, model TEXT, prompt_hash TEXT,
     tokens INTEGER, latency_ms INTEGER, ok INTEGER, created_at TEXT);
+
+  -- 【2026-12-13 W4】人工复核结论：**独立存放，绝不写进 reports**
+  --
+  -- 为什么不加列到 reports：reports 的每一行是"这场评审发生时的证据快照"，
+  -- 落库之后必须不可变。人工复核是用户在事后追加的判断，
+  -- 混进去会让"刷新两次读到同一份报告"这条不变式失效（复核改了，报告就变了）。
+  --
+  -- claim_key 用 lib/report.ts 导出的 claimKey()（归一化文本：去空白与标点）——
+  -- 与 claimDiffOf 对齐用的是**同一个键**。若这里另写一套归一化，
+  -- 两份代码早晚不一致，表现为"复核结论偶尔丢失"。
+  --
+  -- 默认不写行：读不到就是 unreviewed，**不许预勾"已解决"**。
+  CREATE TABLE IF NOT EXISTS report_reviews(
+    report_id TEXT, claim_key TEXT, verdict TEXT, note TEXT, updated_at TEXT,
+    PRIMARY KEY(report_id, claim_key));
   `);
 
   // 【列级迁移】CREATE TABLE IF NOT EXISTS 不会给**已存在的表**补列，

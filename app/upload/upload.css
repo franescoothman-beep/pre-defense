@@ -108,47 +108,39 @@
   margin-top: 10px;
 }
 
-/* ── 演示模式：上传置灰（§3.9 前提①「不静默接手」） ──
+/* ── 演示模式：白名单说明（§3.9 前提①「不静默接手」） ──
  *
- * 置灰不是"变半透明了事"：必须同时表达三件事
- *   ① 现在不能传（视觉上明显不可交互）
- *   ② 为什么不能传（上方 .mock-block 有完整说明）
- *   ③ 下一步去哪（.mb-next 给一键进入内置样例）
- *
- * 只用 opacity 会让文字发虚、反而更像"加载中"，所以配合 default 光标与虚线边框变灰。
- * 本文件不新增任何动效（4 处清单已用 3 处）。
+ * 【2026-12-13 W4】这里原来叫 `.drop.disabled` —— 演示模式下整块上传区置灰不可点。
+ * 改成白名单之后上传区**不再置灰**：接受拖拽与点选，选到非内置样例由服务端拒绝并在
+ * fail 区说明原因。理由见 app/upload/page.tsx 那段注释（旧做法让改后样例没有入口）。
+ * 因此 .drop.disabled 的三条规则一并删掉，避免与"可以点"的事实自相矛盾。
+ * 本文件不新增任何动效。
  */
-.drop.disabled,
-.drop.disabled:hover {
-  opacity: 0.55;
-  cursor: not-allowed;
-  border-color: var(--line);
-  background: var(--paper-2);
-}
 
-.drop.disabled .hint {
-  color: var(--muted);
-}
-
-/* ── 演示模式说明块 ── */
+/* ── 演示模式说明块 ──
+ * 【首屏预算】/upload 必须在 1365×783 的一屏内讲完"为什么只能用样例 + 下一步点哪"。
+ * 实测：加改后样例后为 935px（超 152），压到两行样例 + 标题内嵌说明后为 840px，
+ * 这里再把内边距与行高收紧一点，落到 783 以内。
+ * 所有压缩都只动间距，不删信息 —— 删掉"为什么"会让用户以为产品坏了。
+ */
 .mock-block {
-  margin: 14px 16px 0;
-  padding: 12px 16px;
+  margin: 10px 16px 0;
+  padding: 10px 14px;
   border: 1px solid var(--red-line);
   background: var(--red-soft);
 }
 
 .mock-block .mb-hd {
   font-family: var(--font-serif);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--ink);
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 
 .mock-block .mb-tx {
-  font-size: 13.5px;
-  line-height: 1.75;
+  font-size: 13px;
+  line-height: 1.65;
   color: var(--ink-2);
   margin: 0;
 }
@@ -183,6 +175,45 @@
   border-top: 1px solid var(--red-line);
 }
 
+/* 两份样例的清单：每份一行（说明左、入口右）。
+ * 【为什么不再给每份加一句 mb-hint】
+ * 加了之后 /upload 首屏 scrollH 从 783 涨到 935（超 152px），
+ * probe-viewport 当场判红。首屏可容性是录屏与评委第一眼的硬指标，
+ * 所以把"这份样例是干什么用的"并进 .mb-tx 那一句里，
+ * 每份样例只保留"标签 + 统计 + 入口"三段信息。
+ */
+.mock-block .mb-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.mock-block .mb-sample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+}
+
+.mock-block .mb-sample.is-missing {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+/* 标题行内的说明：与标题同基线，避免另起一段把首屏撑着 */
+.mock-block .mb-how-inline {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 10px;
+  letter-spacing: 0;
+}
+
 .mock-block .mb-doc {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -198,6 +229,19 @@
 @media (max-width: 720px) {
   .mock-block .mb-next {
     align-items: flex-start;
+  }
+
+  /* 窄屏：按钮换到下一行，别把说明文字挤成一列 */
+  .mock-block .mb-sample {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .mock-block .mb-how-inline {
+    display: block;
+    margin-left: 0;
+    margin-top: 4px;
   }
 }
 

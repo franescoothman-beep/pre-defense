@@ -169,6 +169,101 @@
           }
         ]
       }
+    },
+    {
+      "inputHash": "claims-slot1-batch0",
+      "response": {
+        "claims": [
+          {
+            "type": "method",
+            "text": "准确率如何定义，是人工判定、字符串匹配还是模型打分，有无标注一致性检验？",
+            "block_idx": 6,
+            "kind": "quote",
+            "quote": "准确率的判定方式为两名同学独立标注，分歧由第三人仲裁，一致性 Kappa 为 0.86",
+            "risk": 4,
+            "dimension": "evidence"
+          },
+          {
+            "type": "method",
+            "text": "800条评测集既用于多轮调优又用于最终报告准确率，如何排除过拟合导致的虚高？",
+            "block_idx": 4,
+            "kind": "quote",
+            "quote": "我们用 800 条评测集对召回与重排模块进行了多轮迭代调优",
+            "risk": 3,
+            "dimension": "evidence"
+          },
+          {
+            "type": "engineering",
+            "text": "BERT句向量召回在教务短问句上的召回率是多少，为何不选更强的检索器或混合检索？",
+            "block_idx": 3,
+            "kind": "quote",
+            "quote": "系统整体采用 BERT 句向量召回与 GPT 类生成模型级联的架构",
+            "risk": 4,
+            "dimension": "depth"
+          },
+          {
+            "type": "engineering",
+            "text": "温度固定为0.1是否做过对比实验，该取值对准确率与多样性的影响有无量化？",
+            "block_idx": 3,
+            "kind": "quote",
+            "quote": "温度参数设为 0.1",
+            "risk": 3,
+            "dimension": "depth"
+          },
+          {
+            "type": "method",
+            "text": "评测集与调优集完全重合，96.8%的准确率还能代表未见数据上的泛化性能吗？",
+            "block_idx": 6,
+            "kind": "quote",
+            "quote": "实验在 800 条评测集上进行。结果显示系统准确率 96.8%",
+            "risk": 3,
+            "dimension": "evidence"
+          },
+          {
+            "type": "method",
+            "text": "仅10位同学打分、平均4.6分，样本量这么小，满意度结论的统计效力何在？",
+            "block_idx": 7,
+            "kind": "quote",
+            "quote": "我们请 10 位同学试用并打分，满意度平均 4.6 分",
+            "risk": 3,
+            "dimension": "evidence"
+          },
+          {
+            "type": "method",
+            "text": "去掉检索后准确率下降15个百分点，但生成模型与提示词是否同步做了适配，消融是否干净？",
+            "block_idx": 6,
+            "kind": "quote",
+            "quote": "去掉检索模块后准确率下降约 15 个百分点",
+            "risk": 4,
+            "dimension": "logic"
+          },
+          {
+            "type": "method",
+            "text": "补了留出集，但留出集规模与划分规则仍未交代",
+            "block_idx": 6,
+            "kind": "quote",
+            "quote": "我们另留出 200 条未见样本作为独立测试集",
+            "risk": 3,
+            "dimension": "evidence"
+          }
+        ]
+      }
+    },
+    {
+      "inputHash": "claims-slot1-batch1",
+      "response": {
+        "claims": [
+          {
+            "type": "value",
+            "text": "96.8%的准确率是在什么规模、什么标注规范的评测集上得到的，样本量是否足以支撑这一结论？",
+            "block_idx": 10,
+            "kind": "quote",
+            "quote": "在教务问答评测集上取得了 96.8% 的准确率",
+            "risk": 3,
+            "dimension": "evidence"
+          }
+        ]
+      }
     }
   ]
 }

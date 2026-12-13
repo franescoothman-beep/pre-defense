@@ -33,6 +33,12 @@ import {
   type Dimension,
 } from '@/lib/report';
 import { MODE_MATRIX, judgesOf, mainsDoneOf, mainsNeededOf } from '@/lib/state';
+// 【2026-12-13 W4】report 也要按槽位显式给回放下标。
+// report 的游标键是 session.id，revise 是新会话 → 从 0 起 → 取到 slot 0 的评语，
+// 而那段评语点名「800 条既调优又评测」，改后稿已经把这句修掉了 ——
+// 页面会一边说「本次未再检出」，一边引用一句已被修掉的旧论断，自己打自己。
+import { mockBaseOf, isMockMode } from '@/lib/demo';
+import { demoSlotOfDoc } from '@/lib/seed-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -131,6 +137,10 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
 
   let modelOut: ReportModelOut | null = null;
 
+  // 【2026-12-13 W4】内置样例的 report 需要按槽位取：原版 / 改后稿各有一条评语。
+  // 非内置样例（真实模式）→ null → 不传 replaySeq，真实路径行为不变。
+  const demoSlot = isMockMode() ? (demoSlotOfDoc(session.docId)?.slot ?? null) : null;
+
   try {
     const out = await callLLM({
       sessionKey: session.id,
@@ -160,6 +170,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       }),
       schema: ReportSchema,
       temperature: 0.3,
+      ...(demoSlot === null ? {} : { replaySeq: mockBaseOf('report', demoSlot) }),
     });
     modelOut = out.data as ReportModelOut;
   } catch (e) {

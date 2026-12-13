@@ -50,6 +50,23 @@ type DemoDoc = {
   mode: string;
   density: string;
   claims: number;
+  slot: 0 | 1;
+  label: string;
+  hint: string;
+};
+
+/** /api/demo 的 samples 清单项：在场的有 docId，不在场的只有 missing 标记 */
+type DemoSampleEntry = {
+  slot: 0 | 1;
+  label: string;
+  hint: string;
+  file?: string;
+  missing?: boolean;
+  docId?: string;
+  name?: string;
+  pages?: number | null;
+  chars?: number;
+  claims?: number;
 };
 
 const MODE_LABEL: Record<string, string> = {
@@ -82,6 +99,8 @@ export default function UploadPage() {
   /** 演示模式下可用的内置样例（读不到时为 null，界面给出可读原因） */
   const [demoDoc, setDemoDoc] = useState<DemoDoc | null>(null);
   const [demoErr, setDemoErr] = useState<string | null>(null);
+  /** 演示模式的两份样例清单（原版 / 改后），缺失的那份标灰但不消失 */
+  const [demoSamples, setDemoSamples] = useState<DemoSampleEntry[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   /**
@@ -134,8 +153,10 @@ export default function UploadPage() {
     let alive = true;
     fetch('/api/demo', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j: { ok?: boolean; message?: string } & Partial<DemoDoc>) => {
+      .then((j: { ok?: boolean; message?: string; samples?: DemoSampleEntry[] } & Partial<DemoDoc>) => {
         if (!alive) return;
+        // 清单先落地：即使当前槽位取不到，也要让用户看见"原版 / 改后"两条分别是什么状态
+        if (Array.isArray(j.samples)) setDemoSamples(j.samples);
         if (j.ok) setDemoDoc(j as DemoDoc);
         else setDemoErr(j.message ?? '演示库中还没有可用的内置样例。');
       })
@@ -240,30 +261,60 @@ export default function UploadPage() {
 
         <div className="frame">
           {/*
-            演示模式拦截提示（§3.9 前提①）
-            —— 置灰 + 明确说明，而不是让用户上传完才发现失败。
-            真正的拦截在服务端（POST /api/docs 用内容指纹判定），这里只负责不误导。
+            演示模式的样例说明（§3.9 前提①）
+            —— 零 Key 下只接受内置样例，这里负责讲清"白名单是哪两份、各自做什么用"。
+            真正的拦截在服务端（POST /api/docs 用内容指纹判定 checkDemoOnly），
+            前端只负责不误导。
+
+            【2026-12-13 W4：从"禁用"改成"白名单"】
+            旧版本把 file input 整体 disabled，代价是**改后样例没有入口**，
+            用户只能靠 URL 直达 —— 既不诚实也不好演示。
+            D2 的语义本来就是"白名单"而不是"禁用"：接受但会校验，
+            选到别的文件由服务端返回 E_MOCK_NOT_DEMO 并在 fail 区展示。
           */}
           {mockMode && (
             <div className="mock-block" role="note">
-              <p className="mb-hd">演示模式仅支持内置样例</p>
+              <p className="mb-hd">
+                演示模式只支持两份内置样例
+                <span className="mb-how-inline">
+                  要看自己的材料：切到顶部「真实 · 实时模型」，或把 <code>MOCK_LLM</code> 设为 <code>0</code> 后重启
+                </span>
+              </p>
               <p className="mb-tx">
-                当前是 MOCK 演示模式：所有评委发言都是录制回放，因此只能使用内置样例
-                <b> sample-paper.docx</b>。上传别的材料没有对应回放剧本，
-                评委将无法据此提问——所以这里直接禁止，而不是让你传到一半才失败。
+                当前是 MOCK 模式，评委发言均为录制回放，只能用内置样例：<b>原版</b>走完整质询 → 报告，
+                <b>改后</b>是同一份材料按报告建议改过一版，用来走「改完材料再看一次」。
+                上传别的材料没有回放剧本，服务端会直接拒绝并说明原因。
               </p>
-              <p className="mb-how">
-                要看自己的材料：点页面顶部的「真实 · 实时模型」切到真实模式（需配置模型密钥），
-                或把 <code>MOCK_LLM</code> 设为 <code>0</code> 后重启服务。
-              </p>
-              {/* 不能只拦住却不给下一步：演示模式必须有一条明确的入口 */}
+              {/* 不能只拦住却不给下一步：演示模式必须给明确的入口 */}
               <div className="mb-next">
-                {demoDoc ? (
+                {demoSamples.length > 0 ? (
+                  <div className="mb-samples">
+                    {demoSamples.map((s) => (
+                      <div className={`mb-sample${s.missing ? ' is-missing' : ''}`} key={s.slot}>
+                        <span className="mb-doc">
+                          <b>{s.label}</b>
+                          {s.missing ? (
+                            <> · 未灌库（跑一次 <code>npm run demo</code>）</>
+                          ) : (
+                            <>
+                              {' · '}
+                              {s.claims} 条质疑点 · {s.chars} 字
+                              {s.pages !== null && s.pages !== undefined ? ` · ${s.pages} 页` : ''}
+                            </>
+                          )}
+                        </span>
+                        {s.missing ? null : (
+                          <a className="btn" href={`/doc/${s.docId}`} style={{ textDecoration: 'none' }}>
+                            {s.slot === 1 ? '用改后样例开始 →' : '用内置样例开始 →'}
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : demoDoc ? (
+                  // 清单接口没给出来（旧服务）时的兜底：至少保住原版这一个入口
                   <>
                     <span className="mb-doc">
-                      {/* pages 为 null 表示 DOCX 这类没有物理页的格式，
-                          不能用破折号当代替 —— 那读起来像"数据缺失"，
-                          而事实是"这种格式本来就没有页"。 */}
                       {demoDoc.name} · {demoDoc.pages !== null ? `${demoDoc.pages} 页` : '无物理页'} /{' '}
                       {demoDoc.chars} 字 · {demoDoc.claims} 条质疑点
                     </span>
@@ -281,38 +332,34 @@ export default function UploadPage() {
           )}
 
           <div
-            className={`drop${hot ? ' hot' : ''}${mockMode ? ' disabled' : ''}`}
+            className={`drop${hot ? ' hot' : ''}`}
             onDragOver={(e) => {
               e.preventDefault();
-              if (!mockMode) setHot(true);
+              setHot(true);
             }}
             onDragLeave={() => setHot(false)}
             onDrop={(e) => {
-              if (mockMode) {
-                e.preventDefault();
-                return; // 演示模式：拖拽也不接受（不静默接手）
-              }
               onDrop(e);
             }}
-            onClick={() => !busy && !mockMode && inputRef.current?.click()}
+            onClick={() => !busy && inputRef.current?.click()}
             role="button"
-            tabIndex={mockMode ? -1 : 0}
-            aria-disabled={mockMode}
+            tabIndex={0}
             onKeyDown={(e) => {
-              if (mockMode) return;
               if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click();
             }}
           >
             <p className="hint">
               {mockMode
-                ? '上传已在演示模式下禁用'
+                ? busy
+                  ? `正在解析… ${pct}%`
+                  : '把 PDF 或 DOCX 拖到这里（演示模式下只接受两份内置样例）'
                 : busy
                   ? `正在解析… ${pct}%`
                   : '把 PDF 或 DOCX 拖到这里'}
             </p>
             <p className="sub">
               {mockMode
-                ? '改用内置样例 · 详见上方说明'
+                ? '演示模式：选到别的文件会被服务端拒绝并说明原因 · 也可直接用上方入口'
                 : '支持 .pdf / .docx · 单文件 ≤ 20MB · PPTX 暂不支持'}
             </p>
             <input
@@ -320,7 +367,6 @@ export default function UploadPage() {
               type="file"
               accept=".pdf,.docx,application/pdf"
               hidden
-              disabled={mockMode}
               onChange={(e) => onPick(e.target.files)}
             />
             {busy && (
@@ -383,7 +429,15 @@ export default function UploadPage() {
           )}
         </div>
 
-        {docs.length > 0 && (
+        {/*
+          「已接入的材料」列表。
+          【2026-12-13 W4：演示模式下隐藏】加了改后样例之后，库里常驻两份样例，
+          这个列表就会多出两行，而它们与上方 .mb-samples 的两个入口**完全重复**——
+          同一件事讲两遍，代价是 /upload 首屏 scrollH 从 783 涨到 825（超 42px，
+          probe-viewport 判红）。首屏可容性是录屏与评委第一眼的硬指标，
+          所以演示模式下不显示；真实模式必须保留（那里真的要按 id 挑材料）。
+        */}
+        {docs.length > 0 && !mockMode && (
           <div className="frame list">
             <p className="hd">已接入的材料</p>
             {docs.map((d) => (

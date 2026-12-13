@@ -13,7 +13,9 @@ import { q } from '@/lib/db';
 import { callLLM, resetMockCursor, isMock } from '@/lib/llm';
 import { CLAIMS_SYSTEM, buildClaimsUser, batchesOf, ClaimsSchema } from '@/lib/prompts/claims.v1';
 import { attachLocator, rateOf } from '@/lib/locator';
-import { syncDemoClaimDims } from '@/lib/seed-sync';
+import { syncDemoClaimDims, demoSlotOfDoc } from '@/lib/seed-sync';
+// 【2026-12-13 W4】claims 也要按槽位显式给回放下标，见下面循环里的注释
+import { mockBaseOf } from '@/lib/demo';
 import type { Block } from '@/lib/parse';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -136,6 +138,11 @@ async function handleExtract(ctx: { params: Promise<{ id: string }> }): Promise<
   // mock 模式下必须复位游标，否则第二次抽取会从 seq 末尾继续 → E_MOCK_MISS → 0 条
   if (isMock()) resetMockCursor(`claims:${docId}`);
 
+  // 【2026-12-13 W4】这一份材料对应哪个回放槽位（原版 0 / 改后稿 1）。
+  // 判据走内容指纹（demoSlotOfDoc），不是 docId —— 用户重传同一份样例时 docId 会变。
+  // 非内置样例 → null，此时**不传 replaySeq**（真实模式的副作用必须为零）。
+  const demoSlot = isMock() ? (demoSlotOfDoc(docId)?.slot ?? null) : null;
+
   const all: ClaimRow[] = [];
   const verifiedEntries: Array<{ kind: 'quote' | 'absence'; verified: 0 | 1 | null; reason: string }> = [];
 
@@ -150,6 +157,9 @@ async function handleExtract(ctx: { params: Promise<{ id: string }> }): Promise<
         user: buildClaimsUser(blocks, batch),
         schema: ClaimsSchema,
         temperature: 0.1, // 抽取要稳定，不要发挥
+        // 槽位下标 + 批号：不加这一步，改后稿的两批都会取到 slot 0 的批次，
+        // 抽出来的 claim 与改后稿原文对不上，机检 verified=0 一片红。
+        ...(demoSlot === null ? {} : { replaySeq: mockBaseOf('claims', demoSlot) + i }),
       });
     } catch (e) {
       const err = e as { code?: string; message?: string };
