@@ -29,12 +29,13 @@ npm run demo
 - [实时模型评测](docs/eval/national/README.md) 留存两份输入、12 次响应与每次抽取的分母。同稿三次抽取得 72、71、73 分。技术文档节选上预演通过 4/5，通用提示词通过 9/9。样本未显示预演的命中率优势。
 - [技术文档](docs/technical-doc.pdf) 说明如何将模型提出的疑点、程序的校验结果和人的复核判断分开。
 
-在仓库根目录执行以下命令，无需填密钥。最后一条用保存的响应复算评测，不调用模型。
+在仓库根目录执行以下命令，无需填密钥。后两条用保存的响应复算评测。最后一条分别检查原文、引文长度和覆盖的段落数。
 
 ```bash
 npm test
 npm run test:fixtures
 node --import ./tests/hooks.mjs scripts/national-evidence.mjs --replay
+node --import ./tests/hooks.mjs scripts/audit-quotes.mjs
 ```
 
 2026 年 12 月 14 日在 Windows 复验，553 项测试、68 项回放契约检查通过。开发服务运行时可另开终端运行 `node scripts/verify-demo-loop.mjs`。改稿和复核探针需将环境变量 BASE 设为实际服务地址，例如 PowerShell 中运行以下三行。探针会新增样例会话并写入测试复核，建议在干净副本中运行。

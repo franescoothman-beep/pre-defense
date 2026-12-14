@@ -363,7 +363,7 @@
       "originId": "e9a71007-d471-4bd1-8298-d6b8d3a294ad",
       "isNew": true,
       "type": "method",
-      "text": "补了留出集，但留出集规模与划分规则仍未交代",
+      "text": "补了留出集，这 200 条如何抽取？准确率的误差范围有多大？",
       "block_idx": 6,
       "page": null,
       "section": "3. 实验与结果",

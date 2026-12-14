@@ -131,6 +131,13 @@ function seedOne(sample, seedPath) {
     const live = new Set(q.all('select id from claims where doc_id = ?', docId).map((r) => String(r.id)));
     const missing = seed.claims.filter((c) => !live.has(c.id));
     if (missing.length === 0) {
+      // 仅修正旧版内置改稿的固定文案。保留用户重抽的内容和已生成的报告。
+      for (const claim of seed.claims.filter((c) => c.isNew)) {
+        q.run(
+          'update claims set text = ? where doc_id = ? and id = ? and text = ?',
+          claim.text, docId, claim.id, '补了留出集，但留出集规模与划分规则仍未交代',
+        );
+      }
       // 所有 seed id 都在：额外校验维度分布是否也和种子一致。
       // id 在 ≠ 能回放：库内 claim 的 (dimension,type) 若比种子旧，planSeats 排出的席位序
       // 会和 personas.json 录制序错位（陈/许/周 → 落库只剩 1 位，verify-demo-loop 报锚点失配）。
