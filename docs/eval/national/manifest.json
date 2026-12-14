@@ -1,0 +1,47 @@
+{
+  "inputs.json": {
+    "sha256": "bb4a1fc1a1a23ec04ff278c2238dfec891753c018c84b646d33ec6e66d5b1ed4",
+    "calls": 0,
+    "tokens": 0
+  },
+  "M1-baseline-1.json": {
+    "sha256": "b387780a2591b50210907bf59a0cef3cfa2bb5eccec764bd35dcf1ab62acacb5",
+    "calls": 2,
+    "tokens": 1643
+  },
+  "M1-product-1.json": {
+    "sha256": "5f59f224786a2672a929543ce9f885ca8ea27120eee54aae7545cf88e0379332",
+    "calls": 2,
+    "tokens": 3222
+  },
+  "M1-product-2.json": {
+    "sha256": "7170c09c5bfec1861ece0f02c637ab5b54d90858b2e70affaf4f39c3ecb382e8",
+    "calls": 2,
+    "tokens": 3280
+  },
+  "M1-product-3.json": {
+    "sha256": "483f0a7c488d07c306e9082749ca1e072194ab111ee813a75e7905c580d9519c",
+    "calls": 2,
+    "tokens": 2967
+  },
+  "M2-baseline-1.json": {
+    "sha256": "5359473746ed6b589d8e909716054f18ea00b23f54775632d28d80ed8ad077cc",
+    "calls": 2,
+    "tokens": 1289
+  },
+  "M2-product-1.json": {
+    "sha256": "6c22318dd9e7206825329652d4f4f7e895d374033ac8ba0cca02983e82006c00",
+    "calls": 2,
+    "tokens": 2049
+  },
+  "protocol.json": {
+    "sha256": "f479da5a20389cc89e31e06f8682f957a4708070d4d888743d022e3ecff3d3b0",
+    "calls": 0,
+    "tokens": 0
+  },
+  "summary.json": {
+    "sha256": "46ce7e4d5c7a46a2af79ff59ffc58a4a30440541d0e71975f06328e101a726b8",
+    "calls": 0,
+    "tokens": 0
+  }
+}

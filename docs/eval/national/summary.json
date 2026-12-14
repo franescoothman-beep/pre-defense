@@ -1,0 +1,122 @@
+{
+  "complete": true,
+  "results": [
+    {
+      "id": "M1-product-1",
+      "counts": {
+        "declaredBlock": [
+          15,
+          15
+        ],
+        "anyInputBlock": [
+          15,
+          15
+        ],
+        "location": [
+          17,
+          17
+        ]
+      },
+      "risk": 72
+    },
+    {
+      "id": "M1-product-2",
+      "counts": {
+        "declaredBlock": [
+          16,
+          16
+        ],
+        "anyInputBlock": [
+          16,
+          16
+        ],
+        "location": [
+          18,
+          18
+        ]
+      },
+      "risk": 71
+    },
+    {
+      "id": "M1-product-3",
+      "counts": {
+        "declaredBlock": [
+          14,
+          14
+        ],
+        "anyInputBlock": [
+          14,
+          14
+        ],
+        "location": [
+          15,
+          15
+        ]
+      },
+      "risk": 73
+    },
+    {
+      "id": "M1-baseline-1",
+      "counts": {
+        "declaredBlock": [
+          7,
+          7
+        ],
+        "anyInputBlock": [
+          7,
+          7
+        ],
+        "location": [
+          12,
+          12
+        ]
+      },
+      "risk": null
+    },
+    {
+      "id": "M2-product-1",
+      "counts": {
+        "declaredBlock": [
+          4,
+          5
+        ],
+        "anyInputBlock": [
+          4,
+          5
+        ],
+        "location": [
+          5,
+          5
+        ]
+      },
+      "risk": 57
+    },
+    {
+      "id": "M2-baseline-1",
+      "counts": {
+        "declaredBlock": [
+          9,
+          9
+        ],
+        "anyInputBlock": [
+          9,
+          9
+        ],
+        "location": [
+          12,
+          12
+        ]
+      },
+      "risk": null
+    }
+  ],
+  "stability": {
+    "risks": [
+      72,
+      71,
+      73
+    ],
+    "range": 2,
+    "rangeLimit": 10
+  }
+}

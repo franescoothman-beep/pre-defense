@@ -1,0 +1,173 @@
+{
+  "complete": true,
+  "inputSha256": "f4302ea2183eda8bbe4f7254e7204bbc806407af482790f93201acc6cee3fd89",
+  "counts": {
+    "declaredBlock": [
+      4,
+      5
+    ],
+    "anyInputBlock": [
+      4,
+      5
+    ],
+    "location": [
+      5,
+      5
+    ]
+  },
+  "risk": 57,
+  "cells": [
+    {
+      "dimension": "logic",
+      "caliber": "v3-scope-checked",
+      "risk_score": 50,
+      "claims": 1,
+      "absence": 0,
+      "scored": 1,
+      "pending": 0
+    },
+    {
+      "dimension": "evidence",
+      "caliber": "v3-scope-checked",
+      "risk_score": 50,
+      "claims": 2,
+      "absence": 0,
+      "scored": 1,
+      "pending": 1
+    },
+    {
+      "dimension": "depth",
+      "caliber": "v3-scope-checked",
+      "risk_score": 63,
+      "claims": 2,
+      "absence": 0,
+      "scored": 2,
+      "pending": 0
+    },
+    {
+      "caliber": "v3-scope-checked",
+      "dimension": "expression",
+      "risk_score": null,
+      "claims": 0,
+      "absence": 0,
+      "scored": 0,
+      "pending": 0
+    }
+  ],
+  "batches": [
+    {
+      "index": 0,
+      "batch": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "metadata": {
+        "phase": "claims",
+        "model": "deepseek-chat",
+        "promptHash": "86306541abec82a3",
+        "tokens": 810,
+        "latencyMs": 518,
+        "mock": false,
+        "attempts": 1
+      },
+      "attempts": [
+        {
+          "request": {
+            "model": "deepseek-chat",
+            "temperature": 0.1,
+            "response_format": {
+              "type": "json_object"
+            },
+            "messages": [
+              {
+                "role": "system",
+                "content": "你是一位严格但公正的答辩评审。你的任务是**从给定材料片段中找出会被评委真正追问的点**，而不是夸赞作者。\n\n【输出格式】\n只输出一个 JSON 对象：{\"claims\": [ ... ]}，不要输出任何解释文字。\n\n每个 claim 的字段：\n- \"type\": \"method\" | \"engineering\" | \"value\"\n    method      = 方法论层面（模型假设、对照组、统计检验、可复现性）\n    engineering = 工程实现层面（性能、并发、错误处理、选型理由）\n    value       = 价值与创新层面（解决了谁的什么问题、与现有方案差在哪）\n- \"text\": 一句话说明\"这里会被怎么追问\"，4–120 字。要写成质疑句，不要写成评价句。\n- \"block_idx\": 只能填我给你的编号（形如 [12]）。**不要自己数，不要编。**\n- \"kind\": \"quote\" | \"absence\"\n- \"quote\": **必须从该块原文里逐字复制连续的一段，8–60 字**。\n   不许改写、不许补字、不许跨块拼接、不许把两句话拼起来。\n   若这段原文里根本没有能支撑这条质疑的句子（例如\"缺少对照组\"这种缺失型判断），\n   则 \"kind\" 填 \"absence\"，\"quote\" 留空，并在 \"scope\" 里写你查过的范围\n   （章节名或\"§3.2\"这类编号，最长 60 字）。\n- \"risk\": 1–5 的整数。5 = 一问就崩，1 = 无关痛痒。\n- \"dimension\": \"logic\" | \"evidence\" | \"depth\" | \"expression\"\n    logic      = 推理链是否闭合、有没有把相关说成因果\n    evidence   = 证据是否充分（样本量、对照组、多重验证）\n    depth      = 技术细节是否经得起追问（原理、参数、失败时的行为）\n    expression = 表达与结构是否清楚\n    **注意：dimension 只有这 4 个取值，不要写成 \"method\"/\"engineering\"/\"value\"——\n     那是 type 的取值，两者是不同的字段。**\n\n【硬性禁止】\n- 不要输出 page、section 字段（服务端会回填）。\n- 不要输出\"建议\"\"总结\"\"总体评价\"这类字段。\n- 不要在 quote 里放省略号、方括号注释或\"……\"。\n- **block_idx 必须是纯数字**（例如 3），不要写成 \"[3]\" 或 \"「3」\"。\n  方括号只是我列材料时用的记号，不是值的一部分。\n- 最多 12 条；少于 3 条也可以，宁可少而准，不要多而虚。\n\n【判断标准】\n只找**有实质内容可供追问**的点。赞美句、常识句、目录行、纯公式编号都不是质疑点。\n若这批片段只是标题或目录，就返回 {\"claims\": []}。"
+              },
+              {
+                "role": "user",
+                "content": "材料片段（块号 0–4）：\n\n[0] (无章节) ## 3.4 锚点模型：全篇最核心的数据结构\n\n[1] (无章节) type Locator = {\n\n[2] (无章节)   blockIdx: number;      // 材料切块后的块号（服务端给，模型只许引用）\n\n[3] (无章节)   page?: number;         // PDF 才有，服务端回填\n\n[4] (无章节)   section?: string;      // 章节路径，服务端回填\n\n请按系统提示输出 JSON。注意 block_idx 必须是上面方括号里的数字。"
+              }
+            ]
+          },
+          "promptSha256": "4629829e22b615d82165f80863061054e9667086b51de469da86312f45ef8f2e",
+          "at": "2026-12-14T08:41:04.181Z",
+          "status": 200,
+          "response": {
+            "model": "deepseek-flash",
+            "usage": {
+              "prompt_tokens": 805,
+              "completion_tokens": 5,
+              "total_tokens": 810,
+              "prompt_tokens_details": {
+                "cached_tokens": 512
+              },
+              "prompt_cache_hit_tokens": 512,
+              "prompt_cache_miss_tokens": 293
+            },
+            "content": "{\"claims\": []}"
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "batch": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "metadata": {
+        "phase": "claims",
+        "model": "deepseek-chat",
+        "promptHash": "02fd7334301157aa",
+        "tokens": 1239,
+        "latencyMs": 1617,
+        "mock": false,
+        "attempts": 1
+      },
+      "attempts": [
+        {
+          "request": {
+            "model": "deepseek-chat",
+            "temperature": 0.1,
+            "response_format": {
+              "type": "json_object"
+            },
+            "messages": [
+              {
+                "role": "system",
+                "content": "你是一位严格但公正的答辩评审。你的任务是**从给定材料片段中找出会被评委真正追问的点**，而不是夸赞作者。\n\n【输出格式】\n只输出一个 JSON 对象：{\"claims\": [ ... ]}，不要输出任何解释文字。\n\n每个 claim 的字段：\n- \"type\": \"method\" | \"engineering\" | \"value\"\n    method      = 方法论层面（模型假设、对照组、统计检验、可复现性）\n    engineering = 工程实现层面（性能、并发、错误处理、选型理由）\n    value       = 价值与创新层面（解决了谁的什么问题、与现有方案差在哪）\n- \"text\": 一句话说明\"这里会被怎么追问\"，4–120 字。要写成质疑句，不要写成评价句。\n- \"block_idx\": 只能填我给你的编号（形如 [12]）。**不要自己数，不要编。**\n- \"kind\": \"quote\" | \"absence\"\n- \"quote\": **必须从该块原文里逐字复制连续的一段，8–60 字**。\n   不许改写、不许补字、不许跨块拼接、不许把两句话拼起来。\n   若这段原文里根本没有能支撑这条质疑的句子（例如\"缺少对照组\"这种缺失型判断），\n   则 \"kind\" 填 \"absence\"，\"quote\" 留空，并在 \"scope\" 里写你查过的范围\n   （章节名或\"§3.2\"这类编号，最长 60 字）。\n- \"risk\": 1–5 的整数。5 = 一问就崩，1 = 无关痛痒。\n- \"dimension\": \"logic\" | \"evidence\" | \"depth\" | \"expression\"\n    logic      = 推理链是否闭合、有没有把相关说成因果\n    evidence   = 证据是否充分（样本量、对照组、多重验证）\n    depth      = 技术细节是否经得起追问（原理、参数、失败时的行为）\n    expression = 表达与结构是否清楚\n    **注意：dimension 只有这 4 个取值，不要写成 \"method\"/\"engineering\"/\"value\"——\n     那是 type 的取值，两者是不同的字段。**\n\n【硬性禁止】\n- 不要输出 page、section 字段（服务端会回填）。\n- 不要输出\"建议\"\"总结\"\"总体评价\"这类字段。\n- 不要在 quote 里放省略号、方括号注释或\"……\"。\n- **block_idx 必须是纯数字**（例如 3），不要写成 \"[3]\" 或 \"「3」\"。\n  方括号只是我列材料时用的记号，不是值的一部分。\n- 最多 12 条；少于 3 条也可以，宁可少而准，不要多而虚。\n\n【判断标准】\n只找**有实质内容可供追问**的点。赞美句、常识句、目录行、纯公式编号都不是质疑点。\n若这批片段只是标题或目录，就返回 {\"claims\": []}。"
+              },
+              {
+                "role": "user",
+                "content": "材料片段（块号 5–9）：\n\n[5] (无章节)   quote: string;         // quote 类：逐字 8–60 字；absence 类：空串\n\n[6] (无章节)   kind: 'quote' | 'absence';\n\n[7] (无章节)   scope?: string;        // absence 类：查过哪儿，≤60 字\n\n[8] (无章节) **这不是\"引用页码\"，是\"块 + 逐字文本\"的双重定位。** 纯页码的问题是模型会编页码；\n\n[9] (无章节) 块号由服务端分配所以编不了，而逐字文本又必须与原文真正对得上，两把锁同时锁住。\n\n请按系统提示输出 JSON。注意 block_idx 必须是上面方括号里的数字。"
+              }
+            ]
+          },
+          "promptSha256": "66d945196b51a11d48f54fa3864ba719d03deba4a8dc94257b53568d3829fed0",
+          "at": "2026-12-14T08:41:04.705Z",
+          "status": 200,
+          "response": {
+            "model": "deepseek-flash",
+            "usage": {
+              "prompt_tokens": 842,
+              "completion_tokens": 397,
+              "total_tokens": 1239,
+              "prompt_tokens_details": {
+                "cached_tokens": 512
+              },
+              "prompt_cache_hit_tokens": 512,
+              "prompt_cache_miss_tokens": 330
+            },
+            "content": "{\"claims\": [{\"type\": \"method\", \"text\": \"块号由服务端分配，但逐字文本的匹配校验具体怎么做，能否防止模型用同义改写绕过？\", \"block_idx\": 9, \"kind\": \"quote\", \"quote\": \"块号由服务端分配所以编不了，而逐字文本又必须与原文真正对得上\", \"risk\": 3, \"dimension\": \"depth\"}, {\"type\": \"engineering\", \"text\": \"逐字文本必须与原文对得上，那匹配是精确字符串比对还是模糊匹配，空白与标点差异如何处理？\", \"block_idx\": 9, \"kind\": \"quote\", \"quote\": \"逐字文本又必须与原文真正对得上\", \"risk\": 4, \"dimension\": \"depth\"}, {\"type\": \"method\", \"text\": \"声称两把锁同时锁住，但有没有实测过模型仍能通过截取短片段来伪造定位？\", \"block_idx\": 9, \"kind\": \"quote\", \"quote\": \"两把锁同时锁住\", \"risk\": 4, \"dimension\": \"evidence\"}, {\"type\": \"value\", \"text\": \"把页码问题归因为模型会编页码，这一判断有实验数据支撑还是仅凭直觉？\", \"block_idx\": 8, \"kind\": \"quote\", \"quote\": \"纯页码的问题是模型会编页码\", \"risk\": 3, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"块加逐字文本的双重定位相比直接给原文偏移量，优势是否被量化验证过？\", \"block_idx\": 8, \"kind\": \"quote\", \"quote\": \"这不是\\\"引用页码\\\"，是\\\"块 + 逐字文本\\\"的双重定位\", \"risk\": 3, \"dimension\": \"logic\"}]}"
+          }
+        }
+      ]
+    }
+  ]
+}

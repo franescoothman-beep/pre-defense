@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-14",
+  "temperature": 0.1,
+  "m1ProductRuns": 3,
+  "m2ProductRuns": 1,
+  "baselineRunsPerMaterial": 1,
+  "rangeLimit": 10,
+  "productSystemSha256": "e0321c57b5ddaf21ba01c75c709444ee4916e960f5d127db95ebad9eb83e61b2",
+  "baselineSystemSha256": "1574b8496e93883ee6e247917594ed78cc84295414d01b69fc0b05119cee5bfd"
+}

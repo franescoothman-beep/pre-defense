@@ -1,0 +1,170 @@
+{
+  "complete": true,
+  "inputSha256": "c6a3ba8170999cd785fa4c460f31eaba9c7882346f8a0b8620abb0011c0d3016",
+  "counts": {
+    "declaredBlock": [
+      15,
+      15
+    ],
+    "anyInputBlock": [
+      15,
+      15
+    ],
+    "location": [
+      17,
+      17
+    ]
+  },
+  "risk": 72,
+  "cells": [
+    {
+      "dimension": "logic",
+      "caliber": "v3-scope-checked",
+      "risk_score": 56,
+      "claims": 4,
+      "absence": 0,
+      "scored": 4,
+      "pending": 0
+    },
+    {
+      "dimension": "evidence",
+      "caliber": "v3-scope-checked",
+      "risk_score": 92,
+      "claims": 7,
+      "absence": 2,
+      "scored": 7,
+      "pending": 0
+    },
+    {
+      "dimension": "depth",
+      "caliber": "v3-scope-checked",
+      "risk_score": 58,
+      "claims": 6,
+      "absence": 0,
+      "scored": 6,
+      "pending": 0
+    },
+    {
+      "caliber": "v3-scope-checked",
+      "dimension": "expression",
+      "risk_score": null,
+      "claims": 0,
+      "absence": 0,
+      "scored": 0,
+      "pending": 0
+    }
+  ],
+  "batches": [
+    {
+      "index": 0,
+      "batch": [
+        1,
+        3,
+        4,
+        6,
+        7
+      ],
+      "metadata": {
+        "phase": "claims",
+        "model": "deepseek-chat",
+        "promptHash": "cd95c30bc3007b60",
+        "tokens": 2041,
+        "latencyMs": 7125,
+        "mock": false,
+        "attempts": 1
+      },
+      "attempts": [
+        {
+          "request": {
+            "model": "deepseek-chat",
+            "temperature": 0.1,
+            "response_format": {
+              "type": "json_object"
+            },
+            "messages": [
+              {
+                "role": "system",
+                "content": "你是一位严格但公正的答辩评审。你的任务是**从给定材料片段中找出会被评委真正追问的点**，而不是夸赞作者。\n\n【输出格式】\n只输出一个 JSON 对象：{\"claims\": [ ... ]}，不要输出任何解释文字。\n\n每个 claim 的字段：\n- \"type\": \"method\" | \"engineering\" | \"value\"\n    method      = 方法论层面（模型假设、对照组、统计检验、可复现性）\n    engineering = 工程实现层面（性能、并发、错误处理、选型理由）\n    value       = 价值与创新层面（解决了谁的什么问题、与现有方案差在哪）\n- \"text\": 一句话说明\"这里会被怎么追问\"，4–120 字。要写成质疑句，不要写成评价句。\n- \"block_idx\": 只能填我给你的编号（形如 [12]）。**不要自己数，不要编。**\n- \"kind\": \"quote\" | \"absence\"\n- \"quote\": **必须从该块原文里逐字复制连续的一段，8–60 字**。\n   不许改写、不许补字、不许跨块拼接、不许把两句话拼起来。\n   若这段原文里根本没有能支撑这条质疑的句子（例如\"缺少对照组\"这种缺失型判断），\n   则 \"kind\" 填 \"absence\"，\"quote\" 留空，并在 \"scope\" 里写你查过的范围\n   （章节名或\"§3.2\"这类编号，最长 60 字）。\n- \"risk\": 1–5 的整数。5 = 一问就崩，1 = 无关痛痒。\n- \"dimension\": \"logic\" | \"evidence\" | \"depth\" | \"expression\"\n    logic      = 推理链是否闭合、有没有把相关说成因果\n    evidence   = 证据是否充分（样本量、对照组、多重验证）\n    depth      = 技术细节是否经得起追问（原理、参数、失败时的行为）\n    expression = 表达与结构是否清楚\n    **注意：dimension 只有这 4 个取值，不要写成 \"method\"/\"engineering\"/\"value\"——\n     那是 type 的取值，两者是不同的字段。**\n\n【硬性禁止】\n- 不要输出 page、section 字段（服务端会回填）。\n- 不要输出\"建议\"\"总结\"\"总体评价\"这类字段。\n- 不要在 quote 里放省略号、方括号注释或\"……\"。\n- **block_idx 必须是纯数字**（例如 3），不要写成 \"[3]\" 或 \"「3」\"。\n  方括号只是我列材料时用的记号，不是值的一部分。\n- 最多 12 条；少于 3 条也可以，宁可少而准，不要多而虚。\n\n【判断标准】\n只找**有实质内容可供追问**的点。赞美句、常识句、目录行、纯公式编号都不是质疑点。\n若这批片段只是标题或目录，就返回 {\"claims\": []}。"
+              },
+              {
+                "role": "user",
+                "content": "材料片段（块号 1–7）：\n\n[1] (1. 研究背景与意义) 随着大语言模型技术的快速发展，智能问答系统在教育与政务场景的应用需求日益增长。现有通用大模型直接用于专业领域问答时，存在事实性错误与领域知识不足的问题。本课题设计并实现了一个面向高校教务场景的检索增强问答系统，旨在用大模型与检索结合的方式提升回答的准确性与可信度。现有同类系统多采用端到端微调方案，较少涉及检索增强路线在垂直场景的系统化评估。\n\n[3] (2. 系统设计与实现) 系统整体采用 BERT 句向量召回与 GPT 类生成模型级联的架构。我们收集了校内教务问答语料约 4000 条，其中 800 条经人工标注作为评测集，覆盖选课、成绩、学籍三类高频问题。生成模型使用开源基座，温度参数设为 0.1，并在提示词中要求模型仅依据检索片段作答。\n\n[4] (2. 系统设计与实现) 在工程上，为提升召回质量，我们用 800 条评测集对召回与重排模块进行了多轮迭代调优。最终系统的评测集准确率达到 96.8%，相较第一版的 82% 有显著提升。\n\n[6] (3. 实验与结果) 实验在 800 条评测集上进行。结果显示系统准确率 96.8%，超过了同学们基于 T5 微调基线的 85% 水平。消融实验中，去掉检索模块后准确率下降约 15 个百分点，说明检索模块是系统有效的关键。\n\n[7] (3. 实验与结果) 用户主观评价方面，我们请 10 位同学试用并打分，满意度平均 4.6 分（5 分制），同学们普遍认为回答流畅自然。\n\n请按系统提示输出 JSON。注意 block_idx 必须是上面方括号里的数字。"
+              }
+            ]
+          },
+          "promptSha256": "934b1355b23ecdc62628b6986c649032053d7a2d647eaddbc2064d1132c8693f",
+          "at": "2026-12-14T08:40:39.249Z",
+          "status": 200,
+          "response": {
+            "model": "deepseek-flash",
+            "usage": {
+              "prompt_tokens": 1082,
+              "completion_tokens": 959,
+              "total_tokens": 2041,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "prompt_cache_hit_tokens": 0,
+              "prompt_cache_miss_tokens": 1082
+            },
+            "content": "{\"claims\": [{\"type\": \"method\", \"text\": \"用评测集本身调优召回与重排模块，再在同一评测集上报告96.8%，如何排除过拟合与数据泄漏？\", \"block_idx\": 4, \"kind\": \"quote\", \"quote\": \"我们用 800 条评测集对召回与重排模块进行了多轮迭代调优\", \"risk\": 5, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"800条评测集既用于调参又用于最终报告，是否划分了独立的验证集或测试集？\", \"block_idx\": 3, \"kind\": \"quote\", \"quote\": \"其中 800 条经人工标注作为评测集\", \"risk\": 5, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"T5微调基线是否在同一数据、同一评测集、同等调优预算下训练？基线是否被弱化？\", \"block_idx\": 6, \"kind\": \"quote\", \"quote\": \"超过了同学们基于 T5 微调基线的 85% 水平\", \"risk\": 4, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"准确率96.8%的判定标准是什么？由谁判定、标注一致性如何、是否有人工复核？\", \"block_idx\": 6, \"kind\": \"absence\", \"quote\": \"\", \"scope\": \"§3 实验与结果，全文未给出准确率定义与判定流程\", \"risk\": 5, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"去掉检索后下降15个百分点，但生成模型本身仍达八成，是否说明检索贡献被高估或消融不完整？\", \"block_idx\": 6, \"kind\": \"quote\", \"quote\": \"去掉检索模块后准确率下降约 15 个百分点\", \"risk\": 3, \"dimension\": \"logic\"}, {\"type\": \"method\", \"text\": \"仅10位同学打分、平均4.6分，样本量如此小，满意度结论的统计意义何在？\", \"block_idx\": 7, \"kind\": \"quote\", \"quote\": \"我们请 10 位同学试用并打分，满意度平均 4.6 分\", \"risk\": 4, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"主观评价只问流畅自然，是否与系统宣称的准确性与可信度目标脱节？\", \"block_idx\": 7, \"kind\": \"quote\", \"quote\": \"同学们普遍认为回答流畅自然\", \"risk\": 3, \"dimension\": \"logic\"}, {\"type\": \"engineering\", \"text\": \"为何选BERT句向量召回而非BM25或混合检索？有无对比实验支撑该选型？\", \"block_idx\": 3, \"kind\": \"quote\", \"quote\": \"系统整体采用 BERT 句向量召回与 GPT 类生成模型级联的架构\", \"risk\": 4, \"dimension\": \"depth\"}, {\"type\": \"engineering\", \"text\": \"温度固定0.1是否在所有问题类型上都合适？是否做过参数敏感性分析？\", \"block_idx\": 3, \"kind\": \"quote\", \"quote\": \"温度参数设为 0.1\", \"risk\": 2, \"dimension\": \"depth\"}, {\"type\": \"engineering\", \"text\": \"提示词要求仅依据检索片段作答，但检索不到相关内容时系统如何兜底、是否会编造？\", \"block_idx\": 3, \"kind\": \"quote\", \"quote\": \"并在提示词中要求模型仅依据检索片段作答\", \"risk\": 4, \"dimension\": \"depth\"}, {\"type\": \"value\", \"text\": \"4000条语料、800条评测集规模下，与现有教务问答或RAG系统相比的差异化贡献具体在哪？\", \"block_idx\": 1, \"kind\": \"quote\", \"quote\": \"较少涉及检索增强路线在垂直场景的系统化评估\", \"risk\": 3, \"dimension\": \"depth\"}, {\"type\": \"value\", \"text\": \"系统只覆盖选课、成绩、学籍三类高频问题，结论能否外推到整个高校教务场景？\", \"block_idx\": 3, \"kind\": \"quote\", \"quote\": \"覆盖选课、成绩、学籍三类高频问题\", \"risk\": 3, \"dimension\": \"logic\"}]}"
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "batch": [
+        8,
+        10
+      ],
+      "metadata": {
+        "phase": "claims",
+        "model": "deepseek-chat",
+        "promptHash": "0911c899e2964ef5",
+        "tokens": 1181,
+        "latencyMs": 1666,
+        "mock": false,
+        "attempts": 1
+      },
+      "attempts": [
+        {
+          "request": {
+            "model": "deepseek-chat",
+            "temperature": 0.1,
+            "response_format": {
+              "type": "json_object"
+            },
+            "messages": [
+              {
+                "role": "system",
+                "content": "你是一位严格但公正的答辩评审。你的任务是**从给定材料片段中找出会被评委真正追问的点**，而不是夸赞作者。\n\n【输出格式】\n只输出一个 JSON 对象：{\"claims\": [ ... ]}，不要输出任何解释文字。\n\n每个 claim 的字段：\n- \"type\": \"method\" | \"engineering\" | \"value\"\n    method      = 方法论层面（模型假设、对照组、统计检验、可复现性）\n    engineering = 工程实现层面（性能、并发、错误处理、选型理由）\n    value       = 价值与创新层面（解决了谁的什么问题、与现有方案差在哪）\n- \"text\": 一句话说明\"这里会被怎么追问\"，4–120 字。要写成质疑句，不要写成评价句。\n- \"block_idx\": 只能填我给你的编号（形如 [12]）。**不要自己数，不要编。**\n- \"kind\": \"quote\" | \"absence\"\n- \"quote\": **必须从该块原文里逐字复制连续的一段，8–60 字**。\n   不许改写、不许补字、不许跨块拼接、不许把两句话拼起来。\n   若这段原文里根本没有能支撑这条质疑的句子（例如\"缺少对照组\"这种缺失型判断），\n   则 \"kind\" 填 \"absence\"，\"quote\" 留空，并在 \"scope\" 里写你查过的范围\n   （章节名或\"§3.2\"这类编号，最长 60 字）。\n- \"risk\": 1–5 的整数。5 = 一问就崩，1 = 无关痛痒。\n- \"dimension\": \"logic\" | \"evidence\" | \"depth\" | \"expression\"\n    logic      = 推理链是否闭合、有没有把相关说成因果\n    evidence   = 证据是否充分（样本量、对照组、多重验证）\n    depth      = 技术细节是否经得起追问（原理、参数、失败时的行为）\n    expression = 表达与结构是否清楚\n    **注意：dimension 只有这 4 个取值，不要写成 \"method\"/\"engineering\"/\"value\"——\n     那是 type 的取值，两者是不同的字段。**\n\n【硬性禁止】\n- 不要输出 page、section 字段（服务端会回填）。\n- 不要输出\"建议\"\"总结\"\"总体评价\"这类字段。\n- 不要在 quote 里放省略号、方括号注释或\"……\"。\n- **block_idx 必须是纯数字**（例如 3），不要写成 \"[3]\" 或 \"「3」\"。\n  方括号只是我列材料时用的记号，不是值的一部分。\n- 最多 12 条；少于 3 条也可以，宁可少而准，不要多而虚。\n\n【判断标准】\n只找**有实质内容可供追问**的点。赞美句、常识句、目录行、纯公式编号都不是质疑点。\n若这批片段只是标题或目录，就返回 {\"claims\": []}。"
+              },
+              {
+                "role": "user",
+                "content": "材料片段（块号 8–10）：\n\n[8] (3. 实验与结果) 我们认为该方案可以推广到政务咨询、医疗导诊等其他垂直领域问答场景。\n\n[10] (4. 结论) 本系统通过检索增强与大模型生成相结合，在教务问答评测集上取得了 96.8% 的准确率，验证了检索增强路线的有效性。后续将扩充语料规模，并探索多轮对话能力的引入。\n\n请按系统提示输出 JSON。注意 block_idx 必须是上面方括号里的数字。"
+              }
+            ]
+          },
+          "promptSha256": "bab07fa2590dd57d64256f49e140e0bf4711e09b3205424d134567690d0c5de4",
+          "at": "2026-12-14T08:40:46.391Z",
+          "status": 200,
+          "response": {
+            "model": "deepseek-flash",
+            "usage": {
+              "prompt_tokens": 781,
+              "completion_tokens": 400,
+              "total_tokens": 1181,
+              "prompt_tokens_details": {
+                "cached_tokens": 512
+              },
+              "prompt_cache_hit_tokens": 512,
+              "prompt_cache_miss_tokens": 269
+            },
+            "content": "{\"claims\": [{\"type\": \"value\", \"text\": \"仅凭教务问答一个场景的准确率，凭什么断言方案可推广到政务、医疗等差异很大的领域？\", \"block_idx\": 8, \"kind\": \"quote\", \"quote\": \"我们认为该方案可以推广到政务咨询、医疗导诊等其他垂直领域问答场景。\", \"risk\": 4, \"dimension\": \"logic\"}, {\"type\": \"method\", \"text\": \"96.8%的准确率是在什么规模、什么标注口径的评测集上得到的，样本量和标注一致性如何保证？\", \"block_idx\": 10, \"kind\": \"quote\", \"quote\": \"在教务问答评测集上取得了 96.8% 的准确率\", \"risk\": 5, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"只报告准确率，是否设置了纯大模型无检索的对照组来证明提升确实来自检索增强？\", \"block_idx\": 10, \"kind\": \"absence\", \"quote\": \"\", \"scope\": \"§3 实验与结果、§4 结论\", \"risk\": 5, \"dimension\": \"evidence\"}, {\"type\": \"method\", \"text\": \"准确率指标如何定义，是否区分检索失败与生成幻觉两类错误来源？\", \"block_idx\": 10, \"kind\": \"quote\", \"quote\": \"验证了检索增强路线的有效性\", \"risk\": 4, \"dimension\": \"depth\"}, {\"type\": \"engineering\", \"text\": \"扩充语料规模后检索延迟与召回质量如何权衡，当前系统在语料增大时的性能上限在哪？\", \"block_idx\": 10, \"kind\": \"quote\", \"quote\": \"后续将扩充语料规模，并探索多轮对话能力的引入\", \"risk\": 3, \"dimension\": \"depth\"}]}"
+          }
+        }
+      ]
+    }
+  ]
+}
