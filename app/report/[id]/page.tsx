@@ -69,6 +69,7 @@ type HighRisk = {
   locatorKind?: string;
   /** absence 的检索范围 */
   scope?: string | null;
+  scopeValid?: boolean;
   actionable: boolean;
   question?: string;
   why?: string;
@@ -217,7 +218,7 @@ type ReportResp = {
     overallRisk: number | null;
     overallPerf: number | null;
     /** 「计分 N / 待核验 M」的唯一来源；caliber 判定旧报告口径 */
-    totals?: { scored: number; pending: number; caliber: 'v1' | 'v2-verified-only' };
+    totals?: { scored: number; pending: number; caliber: 'v1' | 'v2-verified-only' | 'v3-scope-checked' };
     mock: boolean;
     /**
      * 人工复核结论（W4-C）。只包含「本次未再检出」那一组的条目；
@@ -491,7 +492,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                     一条未通过逐字机检的条目，它的"风险 5/5"可能来自模型看错原文——
                     不标注就等于把不可核实结论当成已证实结论推到最前面。
                   */}
-                  {h.verified === 0 ? <span className="gh-badge">未核验</span> : null}
+                  {h.verified === 0 || h.scopeValid === false ? <span className="gh-badge">待核验</span> : null}
                   <p className="gh-text">{h.text ?? ''}</p>
                   {/*
                     C1 深链：跳到质疑点页并定位到这一条。
@@ -505,7 +506,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                       href={`/doc/${ctx.docId}?dim=${h.dimension}&claim=${h.claimId}#claim-${h.claimId}`}
                       title={
                         h.locatorKind === 'absence'
-                          ? `查过 ${h.scope ?? h.section ?? '未标注'}，没有可引用的句子`
+                          ? `声明范围 ${h.scope ?? h.section ?? '未标注'}，没有可引用的句子`
                           : '跳到原文页并展开这一句'
                       }
                     >
@@ -685,7 +686,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                       它与"材料无此维"完全不同——材料里确实有质疑点，只是引文没过逐字机检。
                       写成"未覆盖"会让用户以为材料干净，恰恰掩盖了最该人工复核的那些条目。
                     */
-                    <span className="risk-unscored" title="有条目，但本次没有一条引文通过逐字机检">
+                    <span className="risk-unscored" title="有条目，但本次没有可计分的引文或缺失范围">
                       未出分 · {r.claims} 条未核验
                     </span>
                   ) : (
@@ -715,7 +716,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                 */}
                 {r.risk_score === null && r.claims > 0 ? (
                   <p className="risk-unscored-note">
-                    未核验不等于零风险：这些质疑点的引文没有通过逐字机检，
+                    未核验不等于零风险：这些质疑点的引文或检索范围未通过校验，
                     可能是模型看错了原文，也可能是原文措辞有出入。请点开原文人工核对。
                   </p>
                 ) : null}
@@ -903,12 +904,12 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                     它意味着模型可能看错了原文。把它藏起来，等于把"溯源可能失败"的风险一起藏起来，
                     与"每条结论都能追回原文"的主张正好相反。正确的处理是留着并显式标注。
                   */}
-                  {h.verified === 0 ? (
-                    <span className="high-unverified" title="这条引文没有通过逐字机检，请人工核对原文">
+                  {h.verified === 0 || h.scopeValid === false ? (
+                    <span className="high-unverified" title="请人工核对引文或检索范围">
                       未核验
                     </span>
                   ) : null}
-                  {h.actionable ? <span className="high-actionable">改材料即可消除</span> : null}
+                  {h.actionable ? <span className="high-actionable">请复核缺失内容</span> : null}
                 </div>
                 <p className="high-text">{h.text ?? ''}</p>
                 {h.question ? (
@@ -1137,7 +1138,7 @@ function DeltaBlock({
       */}
       {delta.caliberMismatch ? (
         <p className="delta-caliber">
-          上一场报告使用的是旧的计分口径（未核验引文曾按半权计入），本场已改为「未核验不计分」。
+          两份报告采用不同的引文或缺失范围计分规则。
           两场的风险分不是用同一把尺子量出来的，因此这里不给分差——这是口径变更，不是材料改善。
           下方"质疑点增删"仍然可比，因为它按文本对齐、与计分口径无关。
         </p>
@@ -1450,7 +1451,7 @@ function PriorityReviewCard({
         ) : pick.verified === 0 ? (
           <span className="gp-state is-pending">待核验 · 不计分</span>
         ) : pick.verified === null ? (
-          <span className="gp-state is-pending">缺失类 · 不计 quote 命中率</span>
+          <span className="gp-state is-pending">{pick.scopeValid === false ? '范围待核验 · 不计分' : pick.scopeValid ? '范围已核验 · 内容待复核' : '缺失类 · 请核对范围'}</span>
         ) : (
           <span className="gp-state">校验状态未知</span>
         )}
@@ -1462,7 +1463,9 @@ function PriorityReviewCard({
       */}
       <p className="gp-lead">
         {isPending
-          ? '先核实这条是否成立——它的引文没有通过逐字机检，因此没有进入材料风险分。'
+          ? isAbsence
+            ? '先核实这条是否成立。请核对检索范围，再确认材料是否缺少相关说明。'
+            : '先核实这条是否成立。请回到原文核对引文。'
           : '这一条已通过逐字机检，是当前最值得先处理的高风险点。'}
       </p>
 
@@ -1473,7 +1476,7 @@ function PriorityReviewCard({
         {/* 卡内按钮走同页面板（快路径）：先看一眼再决定要不要去原文页 */}
         {isAbsence ? (
           <span className="gp-absence">
-            缺失类：查过 {pick.scope ?? pick.section ?? '未标注'}，没有可引用的句子
+            检索范围：{pick.scope ?? pick.section ?? '未标注'}
           </span>
         ) : (
           <button
@@ -1506,7 +1509,7 @@ function PriorityReviewCard({
           <span className="gp-alt">另有 {verifiedScored - 1} 条已核验高危</span>
         ) : null}
         {pending > 0 && !isPending ? (
-          <span className="gp-alt">· 另有 {pending} 条待核验</span>
+          <span className="gp-alt">· 另有 {pending} 条可人工复核</span>
         ) : null}
       </div>
     </section>

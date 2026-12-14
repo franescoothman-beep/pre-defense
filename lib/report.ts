@@ -19,14 +19,18 @@ export type ClaimRow = {
   risk: number; // 1-5
   verified: number | null; // 1 | 0 | null(absence)
   locator_kind: string; // 'quote' | 'absence'
+  scopeValid?: boolean; // 缺失类只有通过范围机检才参与计分
 };
 
+export const SCOPE_CHECKED_CALIBER = 'v3-scope-checked';
+
 export type RiskCell = {
+  caliber?: typeof SCOPE_CHECKED_CALIBER;
   dimension: Dimension;
   risk_score: number | null; // 0-100，越大越危险；null = 该维未覆盖
   claims: number;
   absence: number;
-  /** 进分子分母的条数（已核验 quote + absence）。旧报告没有这个字段，读侧按 claims 兜底 */
+  /** 进分子分母的条数（已核验引文及范围通过的缺失类）。旧报告没有这个字段，读侧按 claims 兜底 */
   scored?: number;
   /** 该维有条目但没进分母的条数（= claims - scored）。旧报告没有这个字段 */
   pending?: number;
@@ -45,7 +49,7 @@ export type RiskCell = {
  * 评审读者容易误判成"还给了零权重参与"。用 null 让"这条被跳过"在代码里显式可读。
  */
 function weightOf(c: ClaimRow): number | null {
-  if (c.locator_kind === 'absence') return 0.8;
+  if (c.locator_kind === 'absence') return c.scopeValid === true ? 0.8 : null;
   return c.verified === 1 ? 1.0 : null;
 }
 
@@ -53,13 +57,13 @@ export function aggregateMaterialRisk(claims: ClaimRow[]): RiskCell[] {
   return DIMENSIONS.map((dimension) => {
     const rows = claims.filter((c) => c.dimension === dimension);
     if (rows.length === 0) {
-      return { dimension, risk_score: null, claims: 0, absence: 0, scored: 0, pending: 0 };
+      return { caliber: SCOPE_CHECKED_CALIBER, dimension, risk_score: null, claims: 0, absence: 0, scored: 0, pending: 0 };
     }
     let num = 0, den = 0;
     let scored = 0;
     for (const c of rows) {
       const w = weightOf(c);
-      // 未核验 quote：分子分母都不进。这不是"权重为零"，是"这条不参与这次评分"。
+      // 待核验的引文或缺失范围：分子分母都不进。这不是"权重为零"，是"这条不参与这次评分"。
       if (w === null) continue;
       scored += 1;
       num += w * ((c.risk - 1) / 4);
@@ -67,6 +71,7 @@ export function aggregateMaterialRisk(claims: ClaimRow[]): RiskCell[] {
     }
     return {
       dimension,
+      caliber: SCOPE_CHECKED_CALIBER,
       risk_score: den > 0 ? Math.round((100 * num) / den) : null,
       claims: rows.length,
       absence: rows.filter((c) => c.locator_kind === 'absence').length,
@@ -74,6 +79,11 @@ export function aggregateMaterialRisk(claims: ClaimRow[]): RiskCell[] {
       pending: rows.length - scored,
     };
   });
+}
+
+export function riskCaliberOf(cells: Array<Pick<RiskCell, 'caliber' | 'scored'>>) {
+  if (cells.length && cells.every((cell) => cell?.caliber === SCOPE_CHECKED_CALIBER)) return SCOPE_CHECKED_CALIBER;
+  return cells.some((cell) => typeof cell?.scored !== 'number') ? 'v1' : 'v2-verified-only';
 }
 
 export type PerformanceCell = { dimension: Dimension; score: number; comment?: string };
@@ -243,6 +253,7 @@ export function parseRiskCells(raw: unknown): RiskCell[] | null {
       // 补 0 会让旧报告看起来像"一条都没计分"，二练对比会算出错的分差。
       scored: typeof o.scored === 'number' ? o.scored : undefined,
       pending: typeof o.pending === 'number' ? o.pending : undefined,
+      caliber: o.caliber === SCOPE_CHECKED_CALIBER ? SCOPE_CHECKED_CALIBER : undefined,
     });
   }
   return out.length > 0 ? out : null;
@@ -446,18 +457,10 @@ export function deltaFor(input: {
   // 而真实原因是旧报告给未核验引文记过 0.5 权重。这比原漏洞更难解释——
   // 用户无法从页面上看出这个数字换了尺子。
   //
-  // 判据用「上一份报告的格子是否缺 scored」，与读接口 totals.caliber 同一依据：
-  // 一处口径只能有一个判定标准，否则两条路径早晚不一致。
-  // 注意 claims 增删（claimDiff）照旧给出：它按文本对齐、与计分口径无关，仍然可信。
-  if (input.kind === 'revise') {
-    const prevCaliberIsV1 = (parseRiskCells(input.prevReport.material_risk) ?? []).some(
-      (c) => c.scored === undefined,
-    );
-    const nowCaliberIsV2 = input.nowRisk.some((c) => c.scored !== undefined);
-    if (prevCaliberIsV1 && nowCaliberIsV2) {
-      delta.risk = [];
-      delta.caliberMismatch = true;
-    }
+  // 口径从已落库的格子识别。条目增删按文本对齐，仍然可比。
+  if (input.kind === 'revise' && prevRisk && riskCaliberOf(prevRisk) !== riskCaliberOf(input.nowRisk)) {
+    delta.risk = [];
+    delta.caliberMismatch = true;
   }
 
   return delta;
@@ -637,7 +640,8 @@ export function highRiskOf(claims: Array<ClaimRow & { text?: string; quote?: str
       locatorKind: c.locator_kind,
       /** absence 的检索范围；quote 型为 null。卡片上要显示"查过哪些节" */
       scope: c.scope ?? null,
-      actionable: c.locator_kind === 'absence', // absence = 改材料即可消除
+      scopeValid: c.scopeValid,
+      actionable: c.locator_kind === 'absence' && c.scopeValid === true,
       quote: c.quote ?? '',
       section: c.section ?? null,
       page: c.page ?? null,

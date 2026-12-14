@@ -11,11 +11,12 @@ import {
   pickPriorityReview,
 } from '../lib/report.ts';
 import { overallOfCells as overallRisk } from '../lib/report.ts';
+import { absenceScopeIsValid, verifyAbsence } from '../lib/locator.ts';
 
 const claims = [
   { id: 'c1', dimension: 'evidence', risk: 5, verified: 1, locator_kind: 'quote' },
   { id: 'c2', dimension: 'evidence', risk: 3, verified: 0, locator_kind: 'quote' },
-  { id: 'c3', dimension: 'depth', risk: 4, verified: null, locator_kind: 'absence' },
+  { id: 'c3', dimension: 'depth', risk: 4, verified: null, locator_kind: 'absence', scopeValid: true },
 ];
 
 test('aggregateMaterialRisk：由 claims 聚合，未覆盖维度返回 null', () => {
@@ -162,7 +163,7 @@ test('T3：全是未核验 → 四维全 null，overall 也 null（不是 0）',
 
 test('T4：absence 仍按 0.8 权重计分（v2a，不是 v2b）', () => {
   const cells = aggregateMaterialRisk([
-    { id: 'a', dimension: 'evidence', risk: 5, verified: null, locator_kind: 'absence' },
+    { id: 'a', dimension: 'evidence', risk: 5, verified: null, locator_kind: 'absence', scopeValid: true },
   ]);
   const ev = only(cells, 'evidence');
   // 【口径边界，必须钉死在测试里】04-口径裁定选的是 v2a：未核验 **quote** 不计分，
@@ -177,7 +178,7 @@ test('T4：absence 仍按 0.8 权重计分（v2a，不是 v2b）', () => {
 test('T5：absence 与已核验 quote 同维 → 按 1.0 / 0.8 加权', () => {
   const cells = aggregateMaterialRisk([
     { id: 'a', dimension: 'evidence', risk: 5, verified: 1, locator_kind: 'quote' },
-    { id: 'b', dimension: 'evidence', risk: 1, verified: null, locator_kind: 'absence' },
+    { id: 'b', dimension: 'evidence', risk: 1, verified: null, locator_kind: 'absence', scopeValid: true },
   ]);
   const ev = only(cells, 'evidence');
   // quote: w=1.0, r=1 → 1.0 ; absence: w=0.8, r=0 → 0 ; num=1.0, den=1.8 → 55.6 → 56
@@ -192,7 +193,7 @@ test('T6：不变式 scored + pending === claims（逐格成立）', () => {
     { id: 'a', dimension: 'logic', risk: 5, verified: 1, locator_kind: 'quote' },
     { id: 'b', dimension: 'logic', risk: 3, verified: 0, locator_kind: 'quote' },
     { id: 'c', dimension: 'evidence', risk: 2, verified: 1, locator_kind: 'quote' },
-    { id: 'd', dimension: 'evidence', risk: 4, verified: null, locator_kind: 'absence' },
+    { id: 'd', dimension: 'evidence', risk: 4, verified: null, locator_kind: 'absence', scopeValid: true },
     { id: 'e', dimension: 'depth', risk: 1, verified: 0, locator_kind: 'quote' },
     { id: 'f', dimension: 'expression', risk: 5, verified: 1, locator_kind: 'quote' },
   ];
@@ -297,4 +298,37 @@ test('S3-T6：alternates 上界 2（首屏高度预算，C5）', () => {
   const r = pickPriorityReview(many);
   assert.equal(r.verifiedScored, 8);
   assert.ok(r.alternates.length <= 2, `alternates 最多 2 条，实际 ${r.alternates.length}`);
+});
+
+
+test('无效的缺失范围保留为待核验，不能以风险 5 生成满分', () => {
+  const blocks = [{ idx: 0, page: 1, section: '1. 方法', text: '原文' }];
+  const result = verifyAbsence(blocks, '§999 不存在的章节', 0);
+  const evidence = only(aggregateMaterialRisk([{
+    id: 'missing-scope', dimension: 'evidence', risk: 5,
+    locator_kind: 'absence', verified: result.verified, scopeValid: result.reason === 'scope 合法',
+  }]), 'evidence');
+  assert.equal(evidence.risk_score, null);
+  assert.equal(evidence.scored, 0);
+  assert.equal(evidence.pending, 1);
+  assert.equal(evidence.absence, 1);
+});
+
+test('混合范围中的真实章节不能掩盖虚构章节，缺失校验结果也不计分', () => {
+  const blocks = [{ idx: 0, page: 1, section: '1. 方法', text: '原文' }];
+  const valid = absenceScopeIsValid(blocks, '§1. 方法、§999', 0);
+  assert.equal(valid, false);
+  const row = { id: 'a', dimension: 'logic', risk: 5, verified: null, locator_kind: 'absence' };
+  const cells = aggregateMaterialRisk([row, { ...row, id: 'b', scopeValid: valid }]);
+  assert.equal(only(cells, 'logic').pending, 2);
+  assert.equal(overallRisk(cells), null);
+});
+
+test('旧 v2 记录有 scored 也不能与 v3 比风险分差', () => {
+  const nowRisk = aggregateMaterialRisk(claims);
+  const previous = nowRisk.map(({ caliber, ...cell }) => ({ ...cell, risk_score: 0 }));
+  const delta = deltaFor({ kind: 'revise', nowRisk, nowPerf: [],
+    prevReport: { material_risk: JSON.stringify(previous), performance: '[]' } });
+  assert.equal(delta?.caliberMismatch, true);
+  assert.deepEqual(delta?.risk, []);
 });

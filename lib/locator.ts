@@ -105,7 +105,7 @@ export function verifyAbsence(blocks: Block[], scope: string | undefined, blockI
   }
 
   const known = knownSections(blocks);
-  if (matchesAnySection(scopeFlat, known)) {
+  if (!scope.includes('§') && matchesAnySection(scopeFlat, known)) {
     return { verified: null, resolvedBlockIdx: blockIdx, movedBy: 0, reason: 'scope 合法' };
   }
 
@@ -143,6 +143,12 @@ export function verifyAbsence(blocks: Block[], scope: string | undefined, blockI
   }
 
   return { verified: null, resolvedBlockIdx: blockIdx, movedBy: 0, reason: 'scope 未落在已知章节' };
+}
+
+/** 计分用的缺失范围判定，与 verified: null 的缺失类契约分开。 */
+export function absenceScopeIsValid(blocks: Block[], scope: string | null | undefined, blockIdx: number): boolean {
+  return blocks.some((block) => block.idx === blockIdx)
+    && verifyAbsence(blocks, scope ?? undefined, blockIdx).reason === 'scope 合法';
 }
 
 /** 材料里真实存在的章节：`full` 是去掉空白后的完整章节名（保留章节号），`no`/`name` 是拆开后的两半 */

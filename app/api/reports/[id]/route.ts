@@ -10,10 +10,11 @@
 //   - claims 的锚点（报告里每一条风险都要能点回原文那一句）
 
 import { q } from '@/lib/db';
-import { reportPayloadOf, DIMENSION_LABEL, boardOf, overallOfCells, overallScoreOf } from '@/lib/report';
+import { reportPayloadOf, DIMENSION_LABEL, boardOf, overallOfCells, overallScoreOf, riskCaliberOf, SCOPE_CHECKED_CALIBER } from '@/lib/report';
+import { absenceScopeIsValid } from '@/lib/locator';
 // 【2026-12-13 W4】人工复核结论：独立于 reports 行（报告不可变，复核是事后追加的判断）
 import { reviewsForItems } from '@/lib/review';
-import { loadSession, loadPersonas, loadTurns, loadClaimsOfDoc, personaOfTurn } from '@/lib/session';
+import { loadSession, loadPersonas, loadTurns, loadClaimsOfDoc, loadBlocksOfDoc, personaOfTurn } from '@/lib/session';
 import { MODE_MATRIX, mainsDoneOf, mainsNeededOf } from '@/lib/state';
 import { isMockMode } from '@/lib/demo';
 
@@ -42,6 +43,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const turns = loadTurns(session.id);
   const claims = loadClaimsOfDoc(session.docId);
   const claimById = new Map(claims.map((c) => [c.id, c]));
+  const payload = reportPayloadOf(row, reportId);
+  const caliber = riskCaliberOf(payload.material_risk);
+  const blocks = caliber === SCOPE_CHECKED_CALIBER && claims.some((c) => c.locatorKind === 'absence')
+    ? loadBlocksOfDoc(session.docId)
+    : [];
 
   // 审议轨迹：按评委顺序列出「谁问了什么、我怎么答的、给了几分」
   //
@@ -106,6 +112,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       risk: c.risk,
       verified: c.verified,
       locator_kind: c.locatorKind,
+      scopeValid: c.locatorKind === 'absence'
+        ? caliber !== SCOPE_CHECKED_CALIBER || absenceScopeIsValid(blocks, c.scope, c.blockIdx)
+        : undefined,
       type: c.type,
       text: c.text,
       quote: c.quote,
@@ -117,8 +126,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
   const docName = String(q.get(`select name from documents where id = ?`, session.docId)?.name ?? '材料');
 
-  const payload = reportPayloadOf(row, reportId);
-
   // ---------- 计分口径与计数条 ----------
   //
   // 【为什么口径判定放在读侧、而不是往 reports 表加列】
@@ -128,7 +135,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   // 判据是「material_risk 里有任何一格缺 scored」，而不是看时间戳——
   // 同一时刻落库的两份报告可能一个来自改口径前的代码。
   const riskCells = payload.material_risk as Array<{ scored?: number; pending?: number; claims?: number }>;
-  const caliber = riskCells.some((c) => typeof c?.scored !== 'number') ? 'v1' : 'v2-verified-only';
   const totals = riskCells.reduce(
     (acc, c) => {
       acc.scored += typeof c?.scored === 'number' ? c.scored : (c?.claims ?? 0);

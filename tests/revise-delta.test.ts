@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { absenceScopeIsValid } from '../lib/locator.ts';
+import type { Block } from '../lib/parse.ts';
 
 import {
   aggregateMaterialRisk,
@@ -29,13 +31,16 @@ import {
 const seed0 = JSON.parse(fs.readFileSync('scripts/seed-demo-data.json', 'utf8'));
 const seed1 = JSON.parse(fs.readFileSync('scripts/seed-demo-data.revised.json', 'utf8'));
 
-const toRows = (seed: { claims: Array<Record<string, unknown>> }): ClaimRow[] =>
+const toRows = (seed: { blocks: Block[]; claims: Array<Record<string, unknown>> }): ClaimRow[] =>
   seed.claims.map((c) => ({
     id: String(c.id),
     dimension: String(c.dimension),
     risk: Number(c.risk),
     verified: c.verified as number | null,
     locator_kind: String(c.locator_kind),
+    scopeValid: c.locator_kind === 'absence'
+      ? absenceScopeIsValid(seed.blocks, typeof c.scope === 'string' ? c.scope : null, Number(c.block_idx))
+      : undefined,
   }));
 
 const toBrief = (seed: { claims: Array<Record<string, unknown>> }): ClaimBrief[] =>

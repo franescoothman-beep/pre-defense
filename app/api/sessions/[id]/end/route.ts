@@ -18,7 +18,7 @@ import { q, tx } from '@/lib/db';
 import { callLLM, LlmError } from '@/lib/llm';
 import { loadSession, loadPersonas, loadTurns, loadClaimsOfDoc, loadBlocksOfDoc, loadAnchor, personaOfTurn } from '@/lib/session';
 import { REPORT_SYSTEM, buildReportUser, ReportSchema } from '@/lib/prompts/report.v1';
-import { attachReportLocator } from '@/lib/locator';
+import { absenceScopeIsValid, attachReportLocator } from '@/lib/locator';
 import {
   aggregateMaterialRisk,
   normalizePerformance,
@@ -82,7 +82,9 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     risk: c.risk,
     verified: c.verified,
     locator_kind: c.locatorKind,
+    scopeValid: c.locatorKind === 'absence' ? absenceScopeIsValid(blocks, c.scope, c.blockIdx) : undefined,
   }));
+  const claimRowsById = new Map(claimRows.map((c) => [c.id, c]));
   const riskCells = aggregateMaterialRisk(claimRows);
 
   // 本场真正被问到的维度。
@@ -234,6 +236,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       covered: hasClaims,
       /** 「这一维有没有已核验结论」，给 UI 区分「没问」与「问了但引文不成立」 */
       scoredCovered: hasScored,
+      caliber: cell.caliber,
       /** 本场有没有在这一维上真的问过（与右栏同一口径，供看板与"覆盖缺口"使用） */
       askedInSession: askedDims.has(dimension),
       comment,
@@ -268,7 +271,8 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
         // S3：卡片要靠这两个字段决定写「查看原文」还是「看缺在哪」
         locatorKind: c.locatorKind,
         scope: c.scope ?? null,
-        actionable: c.locatorKind === 'absence',
+        scopeValid: claimRowsById.get(c.id)?.scopeValid,
+        actionable: c.locatorKind === 'absence' && claimRowsById.get(c.id)?.scopeValid === true,
         question: h.question,
         why: h.why,
         suggestion: h.suggestion,
@@ -293,6 +297,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
           locator_kind: c.locatorKind,
           // absence 的检索范围：卡片上要显示"查过哪些节"，缺了只能显示"未标注范围"
           scope: c.scope ?? null,
+          scopeValid: claimRowsById.get(c.id)?.scopeValid,
           text: c.text,
           quote: c.quote,
           section: c.section,
@@ -477,7 +482,7 @@ function templateComment(
   }
   const level = riskScore >= 70 ? '高' : riskScore >= 40 ? '中' : '低';
   return `${label}维度聚合风险 ${riskScore}（${level}），来自 ${claims} 条质疑点` +
-    (absence > 0 ? `，其中 ${absence} 条是"该写没写"（补上即可消除）` : '') +
+    (absence > 0 ? `，其中 ${absence} 条是"缺失类"（需要人工确认）` : '') +
     '。这句是服务端按质疑点聚合出的事实描述，模型本次没有返回评语。';
 }
 
