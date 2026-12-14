@@ -1091,6 +1091,7 @@
 /* ── 封面：左侧标题 + 右侧朱印 ── */
 .report-cover-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;

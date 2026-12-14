@@ -269,7 +269,8 @@ if (!fs.existsSync(nextCli)) {
 }
 void pathToFileURL;
 
-const child = spawn(process.execPath, [nextCli, 'dev'], {
+const command = process.argv.includes('--production') ? 'start' : 'dev';
+const child = spawn(process.execPath, [nextCli, command], {
   stdio: 'inherit',
   env: { ...process.env, MOCK_LLM: '1' },
 });

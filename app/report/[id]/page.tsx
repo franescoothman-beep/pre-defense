@@ -1126,7 +1126,7 @@ function DeltaBlock({
       <h2 className="report-col-title">
         {isRevise ? '材料风险分差' : '临场表现分差'}
         <span className="report-polarity">
-          {isRevise ? '负值 = 风险下降 = 本次改进' : '正值 = 表现提升'}
+          {isRevise ? '负值表示风险分下降，改稿效果需核对原文' : '正值 = 表现提升'}
           {prevId ? ` · 对比上一场 ${prevId.slice(0, 8)}…` : ''}
         </span>
       </h2>

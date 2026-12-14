@@ -111,6 +111,8 @@ export default function UploadPage() {
    * 用户也就看不到"改材料到底把风险降低了多少"，而这恰恰是 revise 唯一的说服力。
    */
   const [reviseFrom, setReviseFrom] = useState<string | null>(null);
+  const docUrl = (docId: string) =>
+    `/doc/${docId}${reviseFrom ? `?revise=${encodeURIComponent(reviseFrom)}` : ''}`;
 
   useEffect(() => {
     const v = new URLSearchParams(window.location.search).get('revise');
@@ -254,8 +256,7 @@ export default function UploadPage() {
           <div className="err" style={{ borderLeftColor: 'var(--dim-depth)', background: 'var(--paper-2)' }}>
             <span className="code" style={{ color: 'var(--dim-depth)' }}>改后重审</span>
             你正在为上一场（{reviseFrom.slice(0, 8)}…）提交<b>改后的材料</b>。
-            重审出的报告会显示材料风险分差，以及两次之间质疑点的增删——
-            这是唯一能证明「风险真的降下来了」的路径。
+            在下一页选择「用改后材料重审」，对照两次质疑点的变化，再核实原文是否解决了问题。
           </div>
         ) : null}
 
@@ -303,8 +304,8 @@ export default function UploadPage() {
                             </>
                           )}
                         </span>
-                        {s.missing ? null : (
-                          <a className="btn" href={`/doc/${s.docId}`} style={{ textDecoration: 'none' }}>
+                        {s.missing || !s.docId ? null : (
+                          <a className="btn" href={docUrl(s.docId)} style={{ textDecoration: 'none' }}>
                             {s.slot === 1 ? '用改后样例开始 →' : '用内置样例开始 →'}
                           </a>
                         )}
@@ -318,7 +319,7 @@ export default function UploadPage() {
                       {demoDoc.name} · {demoDoc.pages !== null ? `${demoDoc.pages} 页` : '无物理页'} /{' '}
                       {demoDoc.chars} 字 · {demoDoc.claims} 条质疑点
                     </span>
-                    <a className="btn" href={`/doc/${demoDoc.docId}`} style={{ textDecoration: 'none' }}>
+                    <a className="btn" href={docUrl(demoDoc.docId)} style={{ textDecoration: 'none' }}>
                       用内置样例开始 →
                     </a>
                   </>
@@ -418,7 +419,7 @@ export default function UploadPage() {
                 <div style={{ padding: '4px 20px 18px' }}>
                   <a
                     className="btn"
-                    href={`/doc/${doc.docId}${reviseFrom ? `?revise=${encodeURIComponent(reviseFrom)}` : ''}`}
+                    href={docUrl(doc.docId)}
                     style={{ textDecoration: 'none', display: 'inline-block' }}
                   >
                     {reviseFrom ? '进入质疑点抽取（改后重审）→' : '进入质疑点抽取 →'}
