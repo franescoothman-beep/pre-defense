@@ -207,6 +207,31 @@ test('导出：高风险条目标出核验状态，并提供可收回预演原�
   assert.ok(!noLink.includes('javascript:alert'));
 });
 
+test('导出：本机 origin 降级为站内路径，离线 Markdown 不写可点的 localhost 链接', () => {
+  const route = '/doc/doc-1?dim=evidence&claim=claim-1#claim-claim-1';
+  for (const origin of [
+    'http://127.0.0.1:3000',
+    'http://localhost:3000/',
+    'http://[::1]:3000',
+    'http://192.168.1.20:3000',
+    'https://rehearsal.local/',
+  ]) {
+    const md = reportToMarkdown(sample(), { origin });
+    assert.ok(
+      md.includes(`- 在预演中定位原文（本机路径，需启动预演）：\`${route}\``),
+      `missing local path fallback for ${origin}`,
+    );
+    assert.ok(!md.includes(origin), `origin should not leak as a clickable URL: ${origin}`);
+    assert.match(md, /本文件可离线阅读；本机预演地址已写成站内路径/);
+    assert.ok(!md.includes('使用上方“在预演中定位原文”的链接'));
+  }
+
+  const publicMd = reportToMarkdown(sample(), { origin: 'https://rehearsal.example/' });
+  assert.match(publicMd, /- 在预演中定位原文：https:\/\/rehearsal\.example\/doc\//);
+  assert.ok(!publicMd.includes('本机路径，需启动预演'));
+  assert.match(publicMd, /使用上方“在预演中定位原文”的链接/);
+});
+
 test('导出：模型文本不能注入标题、列表、HTML、Markdown 链接或强调', () => {
   const attack =
     '## 伪造标题\n<script>alert("x")</script>\n[点我](https://evil.example)\n- 伪造列表\n1. 伪造编号\n*斜体* & `代码` | 表格';

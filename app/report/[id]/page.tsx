@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { exportFilenameOf, reportToMarkdown } from '@/lib/report-export';
 import './report.css';
 
@@ -396,6 +397,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
           <h2>报告打不开</h2>
           <p>{error ?? '没有数据'}</p>
           <p className="report-note">若你还没结束本场，请在聊天页点「结束并出报告」。</p>
+          <p className="report-note">
+            <Link className="report-inline-link" href="/history">← 返回质询记录</Link>
+            <span aria-hidden="true">　·　</span>
+            <Link className="report-inline-link" href="/">回到首页</Link>
+          </p>
         </div>
       </main>
     );
@@ -434,6 +440,8 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                   </span>
                 ) : null}
                 {ctx?.endedAt ? <span>{fmtTime(ctx.endedAt)}</span> : null}
+                <Link className="report-nav-link" href="/history">质询记录</Link>
+                <Link className="report-nav-link" href="/">首页</Link>
                 <button
                   className="report-export-btn"
                   type="button"
@@ -1077,6 +1085,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
             MOCK 演示模式 · 本报告的所有评委发言均为录制回放，不是实时模型输出。
           </p>
         ) : null}
+        <nav className="report-foot-nav" aria-label="报告之后的去处">
+          <Link href="/history">← 返回质询记录</Link>
+          <Link href="/">回到首页</Link>
+          <span>报告已保存，可以随时回来再看。</span>
+        </nav>
       </main>
     </>
   );

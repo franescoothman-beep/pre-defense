@@ -26,6 +26,25 @@
   letter-spacing: 0;
 }
 
+.ribbon-link {
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.ribbon-link:hover {
+  color: var(--red);
+  border-bottom-color: var(--red);
+}
+
+.ribbon-link:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
 .shell {
   max-width: var(--container-narrow);
   margin: 0 auto;
@@ -381,10 +400,17 @@
   border: 1px solid var(--line);
   background: var(--paper);
   font-size: 13.5px;
+  color: var(--ink);
+  text-decoration: none;
 }
 
 .list .row:hover {
   background: var(--paper-3);
+}
+
+.list .row:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
 }
 
 .list .row .nm {
@@ -402,4 +428,38 @@
   letter-spacing: 0.06em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.list .row .go {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--red);
+}
+
+/* 窄屏：材料名独占一行并允许换行，完整文件名与元信息都看得见。 */
+@media (max-width: 520px) {
+  .list .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    align-items: center;
+  }
+
+  .list .row .nm {
+    grid-column: 1 / -1;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .list .row .mt {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .list .row .go {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }

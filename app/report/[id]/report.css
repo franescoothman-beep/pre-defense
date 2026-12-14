@@ -1803,3 +1803,74 @@
     padding: 24px 18px 20px;
   }
 }
+
+/* ── v3.2：从报告回到记录/首页，不再是一条单行道 ──
+ * 封面元信息行原地加两个文本入口，不额外占一行高度；页尾再给一次明确返回。
+ * 颜色只走 token：封面内用纸色，页尾用次要墨色，hover/focus 用朱红。 */
+.report-nav-link {
+  color: var(--paper-3);
+  text-decoration: underline;
+  text-decoration-color: var(--red-line);
+  text-underline-offset: 3px;
+  opacity: 0.82;
+}
+
+.report-nav-link:hover {
+  opacity: 1;
+  text-decoration-color: var(--paper-3);
+}
+
+.report-nav-link:focus-visible,
+.report-inline-link:focus-visible,
+.report-foot-nav a:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.report-foot-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.report-foot-nav a {
+  color: var(--ink-2);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.report-foot-nav a:hover {
+  color: var(--red);
+  border-bottom-color: var(--red);
+}
+
+.report-foot-nav span {
+  margin-left: auto;
+}
+
+.report-inline-link {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-2);
+}
+
+.report-inline-link:hover {
+  color: var(--red);
+  text-decoration-color: var(--red);
+}
+
+@media (max-width: 640px) {
+  .report-foot-nav span {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}

@@ -9,6 +9,7 @@
 // 不做的：样式美化之外的功能、质疑点抽取、LLM 调用。
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import './upload.css';
 
 type PreviewBlock = {
@@ -240,7 +241,9 @@ export default function UploadPage() {
       <div className="ribbon">
         <b>预演 · 质询台</b>
         <span>UPLOAD · 材料接入</span>
-        <span style={{ marginLeft: 'auto' }}>阶段 1 · 解析与锚点接线</span>
+        <Link className="ribbon-link" href="/history" style={{ marginLeft: 'auto' }}>
+          质询记录 →
+        </Link>
       </div>
 
       <main className="shell">
@@ -442,12 +445,18 @@ export default function UploadPage() {
           <div className="frame list">
             <p className="hd">已接入的材料</p>
             {docs.map((d) => (
-              <div className="row" key={d.id}>
+              <Link
+                className="row"
+                key={d.id}
+                href={docUrl(d.id)}
+                title="打开材料，继续质询或查看原文"
+              >
                 <span className="nm">{d.name}</span>
                 <span className="mt">
                   {d.pages !== null ? `${d.pages}P` : 'FLOW'} · {d.chars}字 · {d.density}
                 </span>
-              </div>
+                <span className="go" aria-hidden="true">→</span>
+              </Link>
             ))}
           </div>
         )}

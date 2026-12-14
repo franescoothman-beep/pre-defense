@@ -223,13 +223,57 @@ function trailOf(text: string): string {
   return text.replace(/\n+$/g, '');
 }
 
-function deepLinkOf(origin: string | undefined, docId: string | undefined, claimId: string | undefined, dim: string | undefined): string | null {
+type DeepLink = { href: string | null; route: string; local: boolean };
+type ExportOrigin = { base: string; local: boolean };
+
+/**
+ * 判断导出时的页面 origin 是否只在本机/内网可达。
+ *
+ * 这不是安全边界，只决定离线 Markdown 的排版：把只在本机存在的地址写成
+ * 可点击的 http://127.0.0.1 链接，发给评委后通常只会打开一个报错页。
+ */
+function originInfo(origin: string | undefined): ExportOrigin | null {
+  if (!origin || !/^https?:\/\/[^\s()<>]+$/i.test(origin)) return null;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const local =
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.lan') ||
+    host.endsWith('.internal') ||
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+  return { base: origin.replace(/\/+$/, ''), local };
+}
+
+function deepLinkOf(origin: string | undefined, docId: string | undefined, claimId: string | undefined, dim: string | undefined): DeepLink | null {
   if (!origin || !docId || !claimId) return null;
-  if (!/^https?:\/\/[^\s()<>]+$/i.test(origin)) return null;
-  const base = origin.replace(/\/+$/, '');
+  const info = originInfo(origin);
+  if (!info) return null;
   const d = encodeURIComponent(dim || 'logic');
   const c = encodeURIComponent(claimId);
-  return `${base}/doc/${encodeURIComponent(docId)}?dim=${d}&claim=${c}#claim-${c}`;
+  const route = `/doc/${encodeURIComponent(docId)}?dim=${d}&claim=${c}#claim-${c}`;
+  // 把不可公网访问的 origin 降级为纯代码格式的站内路径，不写成失效的超链接。
+  return { href: info.local ? null : `${info.base}${route}`, route, local: info.local };
+}
+
+function emitDeepLink(p: (line?: string) => void, link: DeepLink | null): void {
+  if (!link) return;
+  if (link.href) p(`- 在预演中定位原文：${link.href}`);
+  else p(`- 在预演中定位原文（本机路径，需启动预演）：\`${link.route}\``);
 }
 
 function verificationLabel(h: ExportHighRisk): string {
@@ -417,7 +461,7 @@ export function reportToMarkdown(report: ExportReport, options: ExportOptions = 
     if (textOf(h.scope)) where.push(`检索范围：${inlineText(h.scope)}`);
     if (where.length > 0) p(`- 原文位置：${where.join(' · ')}`);
     const link = deepLinkOf(options.origin, docId, h.claimId, h.dimension);
-    if (link) p(`- 在预演中定位原文：${link}`);
+    emitDeepLink(p, link);
     p();
     if (textOf(h.text).trim()) {
       p('**质疑点**');
@@ -600,7 +644,7 @@ export function reportToMarkdown(report: ExportReport, options: ExportOptions = 
       if (textOf(t.quote)) where.push(`引用：${inlineText(t.quote)}`);
       if (where.length > 0) p(`- 关联出处：${where.join(' · ')}`);
       const link = deepLinkOf(options.origin, docId, t.claimId ?? undefined, t.dimension ?? undefined);
-      if (link) p(`- 在预演中定位原文：${link}`);
+      emitDeepLink(p, link);
       if (where.length > 0 || link) p();
       p('**问题**');
       p();
@@ -624,7 +668,13 @@ export function reportToMarkdown(report: ExportReport, options: ExportOptions = 
   p('- 本文件是页面从已保存报告排出的可读副本：不重新调用模型、不重新判分、不改写原报告。');
   p('- 总览分与两场分差只取报告保存时的数字；未核验条目不应被读作已证实结论。');
   p('- 人工复核反映导出时服务端已保存的结论；未保存过的条目保持「未复核」。');
-  p('- 如需核验原文，请回到预演原报告点开引用，或使用上方“在预演中定位原文”的链接。');
+  const exportOrigin = originInfo(options.origin);
+  if (exportOrigin?.local) {
+    p('- 本文件可离线阅读；本机预演地址已写成站内路径，不会变成失效的 localhost 超链接。');
+    p('- 如需核验原文，请在本机启动预演后打开上方路径，或直接回到原报告点开引用。');
+  } else {
+    p('- 如需核验原文，请回到预演原报告点开引用，或使用上方“在预演中定位原文”的链接。');
+  }
   if (ctx?.mock) p('- MOCK 演示模式：本报告来自内置样例回放，不是实时模型输出。');
   p();
 

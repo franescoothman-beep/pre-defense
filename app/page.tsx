@@ -59,6 +59,9 @@ export default function Home() {
             <Link className="btn" href="/upload">
               开始预演
             </Link>
+            <Link className="btn ghost" href="/history">
+              质询记录
+            </Link>
             <span className="note">QUICK 档 · 3 位评委各 1 主问，3–6 轮出报告</span>
           </div>
         </section>
@@ -104,6 +107,7 @@ export default function Home() {
         <footer className="foot">
           <span>预演 · REHEARSAL</span>
           <Link href="/upload">开始一场</Link>
+          <Link href="/history">质询记录</Link>
           <a href="/api/health">/api/health</a>
         </footer>
       </main>
