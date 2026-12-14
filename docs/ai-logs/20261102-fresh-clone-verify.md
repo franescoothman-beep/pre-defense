@@ -79,7 +79,7 @@ README 里直接放两张行对比表（`npm i` vs `npm i --omit=optional` 的�
 之后出现：
 
 ```
-Downloading swc package @next/swc-win32-x64-msvc... to C:\Users\Oct-2\AppData\Local\next-swc
+Downloading swc package @next/swc-win32-x64-msvc... to %LOCALAPPDATA%\next-swc
 ```
 
 然后才 `▲ Next.js 15.5.28 / ✓ Ready in 2s`。第一次跑的时候它其实**下载成功了**（我的机器有网），

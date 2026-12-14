@@ -1,0 +1,2 @@
+# Preserve published SHA-256 digests across checkouts.
+docs/eval/national/*.json text eol=lf
