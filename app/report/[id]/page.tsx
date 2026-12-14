@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { exportFilenameOf, reportToMarkdown } from '@/lib/report-export';
 import './report.css';
 
 type Dim = 'logic' | 'evidence' | 'depth' | 'expression';
@@ -250,6 +251,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
   /** 复练开场中（drill 需要先建一场新会话） */
   const [starting, setStarting] = useState(false);
   const [startErr, setStartErr] = useState<string | null>(null);
+  /** 导出 Markdown：重新读取一次已保存报告，确保人工复核采用服务端最新结论。 */
+  const [exporting, setExporting] = useState(false);
+  const [exportState, setExportState] = useState<{ text: string; error?: boolean } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -337,6 +341,46 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
     }
   };
 
+  /**
+   * 导出 Markdown。
+   *
+   * 【为什么导出前再读一次】复核结论保存后，页面里的 DeltaBlock 是局部状态；
+   * 重新 GET 同一份已保存报告，就能拿到服务端最新 reviews，同时不改写任何分数。
+   * 【安全】模型文本在 reportToMarkdown 中按纯文本转义；这里只生成静态 .md 下载。
+   */
+  const exportMarkdown = async () => {
+    if (!id || exporting) return;
+    setExporting(true);
+    setExportState(null);
+    try {
+      const r = await fetch(`/api/reports/${id}`, { cache: 'no-store' });
+      const j = (await r.json()) as ReportResp;
+      if (!r.ok || j.ok === false) throw new Error(j.message ?? `导出失败（${r.status}）`);
+      const md = reportToMarkdown(j, {
+        exportedAt: new Date().toISOString(),
+        origin: window.location.origin,
+      });
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = exportFilenameOf(j);
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      try {
+        a.click();
+      } finally {
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+      }
+      setExportState({ text: '已下载 Markdown' });
+    } catch (e) {
+      setExportState({ text: `导出失败：${(e as Error).message}`, error: true });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (loading) {
     return (
       <main className="report-shell">
@@ -390,6 +434,23 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                   </span>
                 ) : null}
                 {ctx?.endedAt ? <span>{fmtTime(ctx.endedAt)}</span> : null}
+                <button
+                  className="report-export-btn"
+                  type="button"
+                  onClick={() => void exportMarkdown()}
+                  disabled={exporting}
+                  title="把这份已保存的报告导出为可离线阅读的 Markdown；不重新判分"
+                >
+                  {exporting ? '正在整理…' : '导出 Markdown'}
+                </button>
+                {exportState ? (
+                  <span
+                    role={exportState.error ? 'alert' : 'status'}
+                    className={`report-export-status${exportState.error ? ' is-error' : ''}`}
+                  >
+                    {exportState.text}
+                  </span>
+                ) : null}
                 {data.degraded ? (
                   <span className="report-degraded">报告模型调用失败，本文由服务端聚合与模板生成</span>
                 ) : null}

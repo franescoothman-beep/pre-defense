@@ -67,6 +67,42 @@
   color: var(--red-line);
 }
 
+/* 导出入口放在封面元信息行里，不额外占一屏高度；只走全局 token。 */
+.report-export-btn {
+  appearance: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--paper-3);
+  background: transparent;
+  border: 1px solid var(--red-line);
+  padding: 1px 9px;
+  cursor: pointer;
+}
+
+.report-export-btn:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.report-export-btn:focus-visible {
+  outline: 2px solid var(--red-line);
+  outline-offset: 2px;
+}
+
+.report-export-btn:disabled {
+  color: var(--muted);
+  cursor: wait;
+}
+
+.report-export-status {
+  color: var(--paper-3);
+}
+
+.report-export-status.is-error {
+  color: var(--red-line);
+  flex-basis: 100%;
+  white-space: normal;
+}
+
 /* ── 覆盖缺口条 ── */
 .report-coverage {
   border: 1px solid var(--line);

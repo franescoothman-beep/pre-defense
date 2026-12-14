@@ -23,6 +23,10 @@ npm run demo
 
 ![改稿重审和人工复核](docs/images/revise.png)
 
+### 报告导出 Markdown
+
+在报告页的封面信息行点「导出 Markdown」，浏览器会下载一份可离线阅读的 `.md`：包含已保存的材料风险 / 临场表现总览、四维评语与核验出处、高风险清单、改稿分差与人工复核、审议轨迹。导出前重新读取一次服务端报告，只做展示层排版，不调用模型、不重新判分、不改写原报告；`drill` 只比较临场表现，不会出现材料风险分差。
+
 ## 复算与开发过程
 
 - [协同录屏与开发记录](docs/AI协同索引.md) 对应视频中的评委生成、流式输出和计分纠偏，另附两次界面缺陷复验。
@@ -38,7 +42,7 @@ node --import ./tests/hooks.mjs scripts/national-evidence.mjs --replay
 node --import ./tests/hooks.mjs scripts/audit-quotes.mjs
 ```
 
-2026 年 12 月 14 日在 Windows 复验，553 项测试、68 项回放契约检查通过。开发服务运行时可另开终端运行 `node scripts/verify-demo-loop.mjs`。改稿和复核探针需将环境变量 BASE 设为实际服务地址，例如 PowerShell 中运行以下三行。探针会新增样例会话并写入测试复核，建议在干净副本中运行。
+2026 年 12 月 14 日在 Windows 复验，565 项测试、68 项回放契约检查通过。开发服务运行时可另开终端运行 `node scripts/verify-demo-loop.mjs`。改稿和复核探针需将环境变量 BASE 设为实际服务地址，例如 PowerShell 中运行以下三行。探针会新增样例会话并写入测试复核，建议在干净副本中运行。
 
 ```powershell
 $env:BASE = 'http://127.0.0.1:3000'
