@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="8" fill="#9c2e24"/>
+  <rect x="7" y="7" width="50" height="50" rx="3" fill="none" stroke="#f7e4cf" stroke-opacity=".42" stroke-width="1.5"/>
+  <text x="32" y="45" text-anchor="middle" font-family="SimSun, Songti SC, Noto Serif SC, serif" font-size="38" font-weight="700" fill="#fff2df">预</text>
+</svg>

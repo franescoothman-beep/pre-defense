@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>预演 Rehearsal · 答辩前的自查练习</title>
+  <meta name="description" content="预演：上传论文、项目文档或简历，三位 AI 评委轮番质询，生成每条结论都能追回原文的答辩风险报告。2026 第九届传智杯 AI 创新应用挑战赛国赛作品。">
+  <meta name="theme-color" content="#f4eee2">
+  <meta property="og:title" content="预演 Rehearsal · 答辩前的自查练习">
+  <meta property="og:description" content="正式答辩只有一次机会，但你可以先被追问十次。每条结论，都能追回原文那一句。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://franescoothman-beep.github.io/pre-defense/">
+  <meta property="og:image" content="https://franescoothman-beep.github.io/pre-defense/assets/report.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <div class="version-strip">
+    <div class="wrap strip-inner">
+      <span><i class="status-dot" aria-hidden="true"></i>2026 第九届传智杯 · AI 创新应用挑战赛 · 国赛作品</span>
+      <span class="strip-version">国赛候选版 v3.2 · <code>547ddb5</code></span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#top" aria-label="预演首页">
+        <span class="brand-seal" aria-hidden="true">预</span>
+        <span class="brand-words"><strong>预演</strong><small>REHEARSAL</small></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">目录</button>
+      <nav class="site-nav" id="primary-nav" aria-label="主导航">
+        <a href="#upgrade">新能力</a>
+        <a href="#why">价值</a>
+        <a href="#flow">流程</a>
+        <a href="#demo">演示</a>
+        <a href="#tech">技术</a>
+        <a href="#evidence">实测</a>
+        <a href="#reproduce">复现</a>
+        <a href="#downloads">材料</a>
+      </nav>
+      <a class="header-cta" href="#demo">看演示 <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <span class="hero-watermark" aria-hidden="true">预演</span>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-badge">国赛候选作品</span> 三位 AI 评委 · 多角色对抗质询</p>
+          <h1>正式答辩只有一次机会，<br><em>但你可以先被追问十次。</em></h1>
+          <p class="hero-lead">上传<strong>论文、项目文档或简历</strong>。三位 AI 评委轮番提问与追问，最后交给你一份<strong>答辩风险报告</strong>——每一条结论，都能点回原文那一句。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#demo">看 7 分 45 秒演示 <span aria-hidden="true">▶</span></a>
+            <a class="btn btn-ghost" href="#flow">先看完整闭环 <span aria-hidden="true">↓</span></a>
+          </div>
+          <ul class="hero-points" aria-label="核心特性">
+            <li><b>逐字机检</b>引用命中才计分</li>
+            <li><b>状态机追问</b>不是自由群聊</li>
+            <li><b>零 Key 回放</b>评委一键复现</li>
+          </ul>
+        </div>
+        <div class="hero-visual" aria-label="预演答辩风险报告界面">
+          <figure class="hero-shot">
+            <div class="hero-shot-top"><span>答辩风险报告</span><span class="shot-tag">固定样例 · 演示模式</span></div>
+            <img src="assets/report.png" width="1800" height="1040" alt="预演答辩风险报告：材料风险 75 分，展示各维度风险、优先复核项与质询风险看板">
+          </figure>
+          <div class="float-card float-anchor" aria-hidden="true">
+            <span class="float-label">原文锚点</span>
+            <strong>✓ 逐字命中</strong>
+            <small>BLOCK 4 · 系统设计与实现</small>
+          </div>
+          <div class="float-card float-score" aria-hidden="true">
+            <span class="float-label">改后重审 · 材料风险</span>
+            <strong>75 <i>→</i> 62</strong>
+            <small>固定样例风险分差 −13</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap trust-bar" aria-label="作品关键数字">
+        <div class="trust-item"><strong>577<small>项</small></strong><span>v3.2 候选自动化测试通过</span></div>
+        <div class="trust-item"><strong>68<small>项</small></strong><span>回放契约检查 · 当前 schema</span></div>
+        <div class="trust-item"><strong>12<small>次</small></strong><span>真实模型对照调用 · 原始留档</span></div>
+        <div class="trust-item"><strong>0<small>Key</small></strong><span>默认固定样例 · 离线可回放</span></div>
+      </div>
+    </section>
+
+    <section class="section section-dark" id="upgrade">
+      <div class="wrap">
+        <div class="section-head section-head-dark reveal">
+          <p class="kicker">v3.2 <span>/ 候选升级</span></p>
+          <h2>答完不是终点。<br>把每一场<em>留痕</em>，把报告<em>带走</em>。</h2>
+          <p class="section-lead">在已验收的国赛定版 <code>8cc4fe0</code> 上，候选分支 <code>feat/v3.2-ux</code> 补上两件真实使用中最需要的事：回得去的质询记录，和离得开的离线报告。</p>
+        </div>
+        <div class="upgrade-grid">
+          <article class="upgrade-card reveal">
+            <div class="upgrade-media"><img src="assets/history.png" width="1375" height="1470" loading="lazy" alt="质询记录页：按时间列出已出报告、进行中、已结束待出报告的场次，并显示材料风险、临场表现、改稿风险差与人工复核进度"></div>
+            <div class="upgrade-body">
+              <div class="tag-row"><span class="tag tag-red">本机质询记录</span><span class="tag">/history</span></div>
+              <h3>关掉页面，也找得回这一场。</h3>
+              <p>从首页或质询台进入「质询记录」，按时间回看这台设备保存的最近 50 场预演。已出报告、答到一半、已结束待出报告，三种状态分开呈现。</p>
+              <ul class="check-list">
+                <li>报告、原始材料、未完成的回答都能一键回到原处</li>
+                <li>改稿场保留「75 → 62」这类可比风险差与人工复核进度</li>
+                <li>只读本机 SQLite，不上传云端；旧库增量迁移，不改旧数据</li>
+              </ul>
+            </div>
+          </article>
+          <article class="upgrade-card reveal">
+            <div class="upgrade-media upgrade-media-export"><img src="assets/export.png" width="1440" height="800" loading="lazy" alt="报告页右上角新增导出 Markdown 按钮，位于材料风险分数与报告标题旁"></div>
+            <div class="upgrade-body">
+              <div class="tag-row"><span class="tag tag-red">离线 Markdown 导出</span><span class="tag">报告页</span></div>
+              <h3>把已出的报告，原样带走。</h3>
+              <p>只导出一份事先生成的报告，不重新判分、不重新请求模型。文件名带原文档名与场次短 ID，导出的是一份可断网阅读、可版本管理的纯文本。</p>
+              <ul class="check-list">
+                <li>两种分数方向、核验状态、MOCK 提示、未核验不计分声明都在</li>
+                <li>质疑点、追问、原回答、原文引用、修改建议与原文定位链接成组保存</li>
+                <li>不把 API Key 或模型调用带进浏览器；只在本地生成并下载</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+        <div class="upgrade-foot reveal">
+          <span><b>553 → 577</b> 自动化测试</span>
+          <span><b>577 / 577</b> 候选分支通过</span>
+          <span><b>68 / 68</b> 回放契约检查</span>
+          <span><b>8cc4fe0 → 547ddb5</b> 可回退的独立提交</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="why">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">01 <span>/ 为什么是「预演」</span></p>
+          <h2>不是多问几个问题。<br><em>是让每一句判断都有出处。</em></h2>
+          <p class="section-lead">普通问答只给一段听起来有道理的点评。预演把质疑、证据、顺序、分数和下一版修改建议放进同一套可检验的闭环。</p>
+        </div>
+        <div class="why-grid">
+          <article class="value-card reveal">
+            <span class="value-index">01</span>
+            <h3>每条结论，都能追回原文那一句。</h3>
+            <p>评委输出的每一句质疑都绑定锚点：<code>blockIdx</code>、章节或页码、逐字引文与类型。<strong>QUOTE</strong> 逐字机检通过才算命中；<strong>ABSENCE</strong> 只校验检索范围是否合法，不进入命中率分母。</p>
+            <p class="value-foot">不是给页码，是给证据。</p>
+          </article>
+          <article class="value-card reveal">
+            <span class="value-index">02</span>
+            <h3>三位评委，不是自由群聊。</h3>
+            <p>方法论、工程实现、价值与创新各占一席；谁先问、是否追问、何时换人、何时结束，都由 <code>lib/state.ts</code> 的纯函数状态机决定。QUICK 默认 3–6 轮出报告，FULL 最多 15 轮，随时可以「结束并出报告」。</p>
+            <p class="value-foot">报告永不缺席。</p>
+          </article>
+          <article class="value-card reveal">
+            <span class="value-index">03</span>
+            <h3>两种分数，方向相反。</h3>
+            <p><strong>材料风险</strong>越高越危险，由服务端从已核验质疑点聚合，模型只写评语；<strong>临场表现</strong>越高越好，衡量你这一场的回答。二者不共名字、不共配色、不互相背书。</p>
+            <p class="value-foot">练回答用 DRILL，改材料才用 REVISE。</p>
+          </article>
+        </div>
+        <blockquote class="principle-quote reveal">
+          <span class="quote-seal" aria-hidden="true">界</span>
+          <p>“模型负责提出与表达，程序负责校验与聚合，<em>人保留最终判断。</em>”</p>
+          <footer>这是产品边界，也是每一条报告结论可信的前提。</footer>
+        </blockquote>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="flow">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">02 <span>/ 六条不可砍的闭环</span></p>
+          <h2>从一份材料，<br>到一份<em>能照着改</em>的报告。</h2>
+          <p class="section-lead">SSE 流式与思考态、零 Key 回放、锚点溯源、3–6 轮见报告、改稿重审的风险分差、Prompt 对照证据——全部在演示里走通。</p>
+        </div>
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-no">STEP 01</span>
+            <h3>上传材料</h3>
+            <p>PDF 逐页、DOCX 按章节切块；保留页码、章节、块号，成为后面每一条质疑可以回指的落点。</p>
+            <span class="step-tag">pdfjs-dist · mammoth</span>
+          </li>
+          <li class="step reveal">
+            <span class="step-no">STEP 02</span>
+            <h3>轮番质询</h3>
+            <p>三位评委依次主问。回答空泛就追问，答清楚就换人。问题流式出现，思考态让「正在检索哪一段」可见。</p>
+            <span class="step-tag">状态机 · SSE</span>
+          </li>
+          <li class="step reveal">
+            <span class="step-no">STEP 03</span>
+            <h3>看见风险</h3>
+            <p>三到六轮即可出报告。材料风险与临场表现分栏；优先复核项、质询风险看板、逐字命中标记同时呈现。</p>
+            <span class="step-tag">服务端聚合 · 可溯源</span>
+          </li>
+          <li class="step reveal">
+            <span class="step-no">STEP 04</span>
+            <h3>接着练</h3>
+            <p>同一份材料再答一轮，只比临场表现；上传改后的材料重新送审，才比较材料风险与质疑点增删。</p>
+            <span class="step-tag">drill / revise</span>
+          </li>
+        </ol>
+
+        <div class="gallery reveal">
+          <div class="gallery-head">
+            <div><p class="kicker">界面实拍 <span>/ 固定样例演示模式</span></p><h3>不是设计稿，是走完流程的真实界面。</h3></div>
+            <p class="gallery-hint">点选下方标签切换 ↓</p>
+          </div>
+          <div class="shot-tabs" role="tablist" aria-label="产品界面实拍切换">
+            <button class="shot-tab" role="tab" aria-selected="true" aria-controls="gallery-panel" data-src="assets/report.png" data-alt="答辩风险报告页：材料风险 75 分、各维度风险与优先复核项" data-title="答辩风险报告" data-caption="优先复核项、逐字命中标记、质询风险看板与审计轨迹，全部来自服务端快照。">风险报告</button>
+            <button class="shot-tab" role="tab" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-src="assets/revise.png" data-alt="改稿重审页面：材料风险从 75 降到 62，列出风险下调、未再检出与新增质疑点" data-title="改后重审 · 材料风险分差" data-caption="固定回放样例：75 → 62，可比维度 2 项变化；风险下调、新出现、本次未再检出分组呈现。">改后重审</button>
+            <button class="shot-tab" role="tab" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-src="assets/quote.png" data-alt="质疑点页面：三位评委会各自提出带原文锚点的问题，一条缺失类质疑显示已检索范围" data-title="质疑点 · 原文锚点" data-caption="逐字引用可展开原文高亮；缺失类问题显式标注合法检索范围，不伪装成原文。">原文溯源</button>
+            <button class="shot-tab" role="tab" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-src="assets/ask.png" data-alt="质询台页面：三位评委席位、评委正在提出的问题、右侧原文与锚点、下方回答输入框" data-title="质询台 · 追问与思考态" data-caption="三位评委轮番发言；问题旁同时展示命中的原文证据，回答是否充分由状态机决定下一步。">质询现场</button>
+            <button class="shot-tab" role="tab" aria-selected="false" aria-controls="gallery-panel" tabindex="-1" data-src="assets/history.png" data-alt="v3.2 候选新增的质询记录页：本机保存的场次、状态、两种分数与风险分差" data-title="质询记录 · v3.2 候选新增" data-caption="关掉页面再回来：进行中、已出报告、已结束待出报告各自可见，报告与材料原文一键回到。">质询记录 <sup>NEW</sup></button>
+          </div>
+          <figure class="shot-panel" id="gallery-panel" role="tabpanel" aria-live="polite">
+            <div class="shot-stage"><img id="shot-image" src="assets/report.png" width="1800" height="1040" loading="lazy" alt="答辩风险报告页：材料风险 75 分、各维度风险与优先复核项"></div>
+            <figcaption><strong id="shot-title">答辩风险报告</strong><span id="shot-caption">优先复核项、逐字命中标记、质询风险看板与审计轨迹，全部来自服务端快照。</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-ember" id="demo">
+      <div class="wrap">
+        <div class="section-head section-head-dark reveal">
+          <p class="kicker kicker-light">03 <span>/ 国赛演示</span></p>
+          <h2>7 分 45 秒，<br>从一条质疑看到一份报告。</h2>
+          <p class="section-lead">前半段用固定样例走完上传、追问、报告、复练与改稿重审；后半段公开开发实录——颜色字段冲突、事件流结构符、范围失效却仍得满分的计分漏洞，怎样被重现、修复与复验。</p>
+        </div>
+        <div class="demo-layout">
+          <div class="demo-player reveal">
+            <div class="video-frame">
+              <video id="demo-video" controls preload="metadata" poster="assets/demo-poster.jpg" width="1920" height="1080">
+                <source src="assets/demo.mp4" type="video/mp4">
+                你的浏览器不支持 HTML5 视频，请<a href="assets/demo.mp4">下载演示视频</a>观看。
+              </video>
+            </div>
+            <div class="demo-meta">
+              <span><i class="live-dot" aria-hidden="true"></i>固定样例回放 · 中文字幕 · 1920×1080 · 7:45</span>
+              <a href="assets/demo.mp4" download>下载 MP4 ↓</a>
+            </div>
+          </div>
+          <aside class="chapters reveal" aria-label="演示章节">
+            <div class="chapters-head"><span>章节导航</span><small>点选跳转 · 15 CHAPTERS</small></div>
+            <ol class="chapter-list">
+              <li><button class="chapter" type="button" data-time="0"><span>00:00</span>答辩前的自查练习</button></li>
+              <li><button class="chapter" type="button" data-time="13"><span>00:13</span>两份材料</button></li>
+              <li><button class="chapter" type="button" data-time="28"><span>00:28</span>先问证据 · 快速评审</button></li>
+              <li><button class="chapter" type="button" data-time="41"><span>00:41</span>对照原文回答第一问</button></li>
+              <li><button class="chapter" type="button" data-time="54"><span>00:54</span>继续追问 · 状态机换人</button></li>
+              <li><button class="chapter" type="button" data-time="68"><span>01:08</span>首屏复核与原文定位</button></li>
+              <li><button class="chapter" type="button" data-time="114"><span>01:54</span>拆开两种分数</button></li>
+              <li><button class="chapter" type="button" data-time="130"><span>02:10</span>复练与改稿 · 两条路径</button></li>
+              <li><button class="chapter" type="button" data-time="145"><span>02:25</span>改后重审 · 把判断留给人</button></li>
+              <li><button class="chapter" type="button" data-time="175"><span>02:55</span>开发实录 01 · 验收写进提问</button></li>
+              <li><button class="chapter" type="button" data-time="259"><span>04:19</span>开发实录 02 · 只做提问后端</button></li>
+              <li><button class="chapter" type="button" data-time="307"><span>05:07</span>开发记录 03 · 范围失效仍满分</button></li>
+              <li><button class="chapter" type="button" data-time="395"><span>06:35</span>同模型实时抽取对照</button></li>
+              <li><button class="chapter" type="button" data-time="415"><span>06:55</span>一条真实的漏计</button></li>
+              <li><button class="chapter" type="button" data-time="450"><span>07:30</span>从一条质疑开始</button></li>
+            </ol>
+          </aside>
+        </div>
+        <p class="demo-footnote">开发实录 01 的操作画面取自本项目省赛录屏；其余界面为作品实际运行画面。固定样例仅用于演示交互，不代表真实材料的评审效果。</p>
+      </div>
+    </section>
+
+    <section class="section" id="tech">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">04 <span>/ 关键技术与边界</span></p>
+          <h2>模型负责表达，程序负责边界，<br><em>人保留判断。</em></h2>
+          <p class="section-lead">模型提出疑点、组织语言；哪些内容能进入报告、哪些分数能进入分母，由程序校验与聚合。这不是把一段对话包装成报告。</p>
+        </div>
+        <div class="tech-layout">
+          <div class="table-wrap reveal">
+            <table class="pipe-table">
+              <caption class="sr-only">从材料到报告的五阶段职责划分</caption>
+              <thead><tr><th scope="col">阶段</th><th scope="col">模型负责</th><th scope="col">程序把关</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><b>01</b> 提取</th><td>提出疑点，给出引用或声明检索范围</td><td><i>✓</i> 检查文本、块号与范围是否合法</td></tr>
+                <tr><th scope="row"><b>02</b> 分配</th><td>生成评委画像与关注点</td><td><i>✓</i> 按可用证据安排三个席位</td></tr>
+                <tr><th scope="row"><b>03</b> 提问</th><td>围绕目标疑点生成问题</td><td><i>✓</i> 通过 SSE 事件流发送问题正文</td></tr>
+                <tr><th scope="row"><b>04</b> 判答</th><td>判断回答是否充分，建议是否追问</td><td><i>✓</i> 控制轮数、预算与重复问题</td></tr>
+                <tr><th scope="row"><b>05</b> 报告</th><td>写评语，评价临场表现</td><td><i>✓</i> 服务端聚合材料风险，保存当次快照</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <aside class="principle-card reveal">
+            <p class="principle-kicker">DESIGN PRINCIPLE</p>
+            <h3>三种责任，<br>不混在一起。</h3>
+            <dl>
+              <div><dt><span>模型</span>提出与表达</dt><dd>抽取疑点、生成追问、写评语和临场表现分。</dd></div>
+              <div><dt><span>程序</span>校验与聚合</dt><dd>zod 校验全部模型输出，locator 机检每个锚点；材料风险只由服务端从有效质疑点聚合。</dd></div>
+              <div><dt><span>人</span>核对与拍板</dt><dd>缺失内容是否真的遗漏、改稿是否解决质疑，由人复核并独立留痕。</dd></div>
+            </dl>
+          </aside>
+        </div>
+        <div class="stack-grid" aria-label="技术选型">
+          <div class="stack-item reveal"><span>应用</span><strong>Next.js <small>15.5.28</small></strong><p>App Router · React 19 · TypeScript · Tailwind CSS v4</p></div>
+          <div class="stack-item reveal"><span>数据与契约</span><strong>node:sqlite · zod</strong><p>Node 24 内置数据库，零原生编译；模型输出全量校验</p></div>
+          <div class="stack-item reveal"><span>材料解析</span><strong>pdfjs-dist · mammoth</strong><p>PDF 逐页取文本 · DOCX 段落与章节定位 · 全程纯 JavaScript</p></div>
+          <div class="stack-item reveal"><span>交互与模型</span><strong>SSE · DeepSeek API</strong><p>流式发言与思考态；真实模式使用自己的 Key，演示模式零 Key 回放</p></div>
+        </div>
+        <div class="formula-note reveal">
+          <span class="formula-label">材料风险如何算</span>
+          <p>服务端按风险等级聚合：引文通过逐字检查时权重 <code>1.0</code>，缺失项范围通过时权重 <code>0.8</code>，其余条目不进入分子与分母；没有可计分条目时显示空值，而不是 0 分。技术文档第 2 章给出公式与实算示例。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="evidence">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">05 <span>/ 评测与诚实边界</span></p>
+          <h2>我们保留<em>对结果不利</em>的证据。</h2>
+          <p class="section-lead">国赛版额外完成同模型、同材料、同温度的实时抽取对照，并把原始响应、输入与复算脚本一并留在仓库里。结论不如预期，也照实写。</p>
+        </div>
+        <div class="evidence-grid">
+          <article class="evidence-card evidence-wide reveal">
+            <div class="evidence-top"><span class="evidence-kicker">实时抽取 · 12 次请求 · 温度 0.1</span><span class="evidence-outcome">结果不利于我们</span></div>
+            <h3>实时抽取对照：<br>没有显示“预演的引文命中率更高”。</h3>
+            <div class="compare-table" role="table" aria-label="预演与通用提示词的引文位置通过数量对照">
+              <div class="compare-row compare-head" role="row"><span role="columnheader">材料与任务</span><span role="columnheader">预演</span><span role="columnheader">通用提示词</span></div>
+              <div class="compare-row" role="row"><span role="cell">内置论文 · 首次抽取</span><strong role="cell">15 / 15</strong><strong role="cell">7 / 7</strong></div>
+              <div class="compare-row" role="row"><span role="cell">技术文档 · 十个片段</span><strong role="cell">4 / 5</strong><strong role="cell">9 / 9</strong></div>
+            </div>
+            <p class="card-note">统计口径：引文在声明位置通过检查的数量。漏计的一条确实存在于原文，但只有七字，未达到八字门槛；这是检查规则的真实代价。两种提示词输出数量不同，样本也不支持“预演命中率更高”的说法。</p>
+          </article>
+          <article class="evidence-card reveal">
+            <span class="evidence-kicker">同一论文 · 三次独立重抽</span>
+            <h3 class="score-line"><span>72</span><i>/</i><span>71</span><i>/</i><span>73</span></h3>
+            <p class="score-caption">材料风险分 · 极差 2 分</p>
+            <p class="card-note">真实模型重抽会改变质疑点，三次分数接近，但样本很小，不能据此宣称结果稳定，更不能证明真实改稿收益。</p>
+          </article>
+          <article class="evidence-card reveal">
+            <span class="evidence-kicker">固定回放 · 不冒充实测收益</span>
+            <h3 class="score-line score-line-text">75 <em>→</em> 62</h3>
+            <p class="score-caption">原稿到改后样例 · 风险下降 13 分</p>
+            <p class="card-note">这是两份内置样例用于复现闭环的固定剧本，改后评语按场景编写。演示页始终保留“MOCK 演示模式”角标，真实模型评测结果单独记录。</p>
+          </article>
+        </div>
+        <div class="boundary-note reveal">
+          <p><strong>已知边界，写在前面</strong></p>
+          <ul>
+            <li>扫描版（图片型）PDF 不做 OCR，会返回可读的错误提示。</li>
+            <li>PPTX 暂不支持，请另存为 PDF 或 DOCX。</li>
+            <li>DOCX 没有固定“页”，采用章节 + 逐字引用定位，是设计决定而非缺陷。</li>
+            <li>缺失范围通过校验，只代表声明范围合法；“内容是否真的遗漏”仍需人核对。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="reproduce">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">06 <span>/ 十分钟复现</span></p>
+          <h2>不填一个 Key，<br>把整个闭环走一遍。</h2>
+          <p class="section-lead">推荐 Node 24（实测 v24.18.0）与 npm。首次安装需要网络或完整依赖缓存；请保留可选依赖，保证本机二进制包齐全。</p>
+        </div>
+        <div class="repro-layout">
+          <ol class="repro-steps">
+            <li class="reveal"><span class="repro-num">1</span><div><h3>解压或克隆源码</h3><p>进入含 <code>package.json</code> 的目录，安装锁定依赖。</p></div></li>
+            <li class="reveal"><span class="repro-num">2</span><div><h3>零 Key 启动演示</h3><p><code>npm run demo</code> 进入 MOCK 回放并自动播种内置样例，不需要任何模型密钥。</p></div></li>
+            <li class="reveal"><span class="repro-num">3</span><div><h3>走完闭环</h3><p>选择原始样例 → 快速评审并作答 → 在报告点“查看原文” → 选择“改完材料再看一次”，查看风险分差、质疑点增删并写入人工复核。</p></div></li>
+            <li class="reveal"><span class="repro-num">4</span><div><h3>复算与自检</h3><p>运行自动化测试与回放契约检查；用仓库保存的原始响应离线复算，不需要额外付费。</p></div></li>
+          </ol>
+          <div class="terminal-stack reveal">
+            <div class="terminal">
+              <div class="terminal-bar"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>快速开始 · bash</span><button class="copy-btn" type="button" data-copy="cmd-quick" aria-label="复制快速开始命令">复制</button></div>
+              <pre><code id="cmd-quick">$ git clone https://github.com/franescoothman-beep/pre-defense.git
+$ cd pre-defense
+$ npm ci
+$ npm run demo
+
+# 打开 http://localhost:3000</code></pre>
+            </div>
+            <div class="terminal terminal-dark">
+              <div class="terminal-bar"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>验证入口 · bash</span><button class="copy-btn" type="button" data-copy="cmd-verify" aria-label="复制验证命令">复制</button></div>
+              <pre><code id="cmd-verify">$ npm test
+$ npm run test:fixtures
+$ node --import ./tests/hooks.mjs scripts/national-evidence.mjs --replay
+$ node --import ./tests/hooks.mjs scripts/audit-quotes.mjs</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="repro-notes reveal">
+          <p><strong>2026-12-14 复验：</strong>定版 <code>main@8cc4fe0</code> 通过 553 项自动化测试、68 项回放契约检查；候选 <code>feat/v3.2-ux@547ddb5</code> 进一步通过 <strong>577</strong> 项自动化测试。真实模式评测基线未改，候选新增交互已在隔离生产副本中走查。</p>
+          <p><strong>真实模式为可选：</strong>需要用户在 <code>.env.local</code> 配置自己的 <code>DEEPSEEK_API_KEY</code>；未配置时返回可读错误，不会用假数据冒充实时模型结果。部分复验脚本会写入测试会话，建议在干净副本中运行。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-downloads" id="downloads">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">07 <span>/ 作品材料与复现入口</span></p>
+          <h2>所有材料，<em>在一处</em>。</h2>
+          <p class="section-lead">已封存的国赛正式包与仓库 <code>main@8cc4fe0</code> 一致，校验值见下。建议先读作品介绍，再看演示，最后按 README 本地复现。</p>
+        </div>
+        <div class="candidate-note reveal">
+          <span class="tag tag-red">v3.2 候选</span>
+          <div><strong>质询记录 + Markdown 导出已提交到公开分支 <code>feat/v3.2-ux</code>（<code>547ddb5</code>）</strong><p>577 项测试通过。候选尚未替换正式提交包，下载与演示视频仍对应已封存的 8cc4fe0 定版。</p></div>
+          <a href="https://github.com/franescoothman-beep/pre-defense/tree/feat/v3.2-ux" target="_blank" rel="noopener">查看候选分支 ↗</a>
+        </div>
+        <a class="download-feature reveal" href="https://github.com/franescoothman-beep/pre-defense/releases/download/v3.1-national-8cc4fe0/rehearsal-national-8cc4fe0.zip">
+          <div>
+            <p class="download-kicker"><span class="file-badge">ZIP</span> 已封存国赛提交包 · 30.5 MB</p>
+            <h3>一次下载，拿到完整作品</h3>
+            <p>作品介绍与技术文档 · 7 分 45 秒演示视频与中文字幕 · 源码与同学试用包 · 交付清单、验证记录与邀请材料。</p>
+            <p class="hash-line">SHA-256 <code>87ea6b9d7ea0e7bddea381bf204f235108ffb1eb60200a9363799d9033098f09</code></p>
+          </div>
+          <span class="download-arrow" aria-hidden="true">↓</span>
+        </a>
+        <div class="download-grid">
+          <a class="download-card reveal" href="assets/intro.pdf" target="_blank" rel="noopener"><span class="file-badge">PDF</span><h3>作品介绍</h3><p>项目详情与使用方式、亮点、实时评测、技术架构、界面与获奖说明，共七个部分。</p><span class="card-link">打开 PDF ↗</span></a>
+          <a class="download-card reveal" href="assets/technical-doc.pdf" target="_blank" rel="noopener"><span class="file-badge">PDF</span><h3>技术文档</h3><p>数据模型、锚点与计分规则、状态机、API 契约与安全基线；第 2 章给出风险公式与实算。</p><span class="card-link">打开 PDF ↗</span></a>
+          <a class="download-card reveal" href="https://github.com/franescoothman-beep/pre-defense" target="_blank" rel="noopener"><span class="file-badge">GIT</span><h3>源码仓库</h3><p>完整代码、测试、提示词演进证据、实时评测原始响应与国赛验证记录。</p><span class="card-link">前往 GitHub ↗</span></a>
+          <a class="download-card reveal" href="assets/demo.mp4" download><span class="file-badge">MP4</span><h3>演示视频</h3><p>7 分 45 秒，1920×1080，带内嵌中文字幕，可在线播放或下载离线观看。</p><span class="card-link">下载 MP4 ↓</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div><a class="brand brand-footer" href="#top"><span class="brand-seal" aria-hidden="true">预</span><span class="brand-words"><strong>预演</strong><small>REHEARSAL</small></span></a><p>答辩前的自查练习。<br>每条结论，都能追回原文那一句。</p></div>
+      <div class="footer-links"><a href="#why">产品价值</a><a href="#evidence">诚实边界</a><a href="#reproduce">十分钟复现</a><a href="https://github.com/franescoothman-beep/pre-defense" target="_blank" rel="noopener">GitHub 源码 ↗</a><a href="https://github.com/franescoothman-beep/pre-defense/releases/tag/v3.1-national-8cc4fe0" target="_blank" rel="noopener">Release v3.1-national-8cc4fe0 ↗</a></div>
+    </div>
+    <div class="wrap footer-note"><span>2026 第九届传智杯全国大学生数智创新与 AI 应用大赛 · AI 创新应用挑战赛 · 个人赛</span><span>公开说明页 · 固定样例仅用于演示交互，不代表真实材料的评审效果</span></div>
+  </footer>
+</body>
+</html>
