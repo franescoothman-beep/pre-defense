@@ -1501,6 +1501,25 @@
  * 所以选中态只用墨色描边与加粗，不引入新的颜色语义。
  * 默认态（未复核）用虚线边框 —— 与已判定状态在结构上就可分，不靠颜色。
  */
+.review-tools, .review-tools nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font: 13px/1.5 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.review-tools {
+  margin: 10px 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--line-2);
+}
+.review-tools nav { margin-left: auto; }
+.review-tools .rv-btn { min-height: 34px; font-size: 13px; }
+@media (max-width: 540px) {
+  .review-tools nav { width: 100%; justify-content: space-between; }
+  .review-tools .rv-btn, .cd-review .rv-btn { min-height: 40px; }
+}
 .cd-review {
   display: inline-flex;
   align-items: center;

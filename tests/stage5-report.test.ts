@@ -277,12 +277,15 @@ test('claimDiffOf：absence 补上原文 / 反而引不出原文，都要计数'
   assert.equal(claimDiffOf(now, prev).absenceIntroduced, 1);
 });
 
-test('claimDiffOf：列表按风险降序截断，最多 5 条（页面不适合长清单）', () => {
+test('claimDiffOf：未再检出项按风险降序全部保存，新增摘要仍限制为 5 条', () => {
   const prev = Array.from({ length: 9 }, (_, i) =>
     brief({ id: `p${i}`, text: `旧质疑 ${i}`, risk: (i % 5) + 1 }),
   );
   const d = claimDiffOf(prev, []);
-  assert.equal(d.removed.length, 5);
+  assert.equal(d.removed.length, 9);
+  assert.equal(d.removedTotal, 9);
+  assert.equal(new Set(d.removed.map(r => r.text)).size, 9);
+  assert.equal(claimDiffOf([], prev).added.length, 5);
   const risks = d.removed.map((r) => r.risk);
   assert.deepEqual(risks, [...risks].sort((a, b) => b - a), '必须按风险从高到低');
 });

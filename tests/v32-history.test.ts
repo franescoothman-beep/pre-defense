@@ -78,7 +78,8 @@ test('质询记录：revise 行从落库快照聚合风险与表现，并给出�
     nowRisk: 62,
     riskChange: -13,
     removedTotal: 7,
-    reviewed: 3,
+    reviewable: 2,
+    reviewed: 2,
     added: 2,
   });
 });
@@ -165,7 +166,17 @@ test('质询记录：旧报告没有全场分时不算分差；复核进度对�
   assert.equal(it.delta?.nowRisk, null);
   assert.equal(it.delta?.riskChange, null);
   assert.equal(it.delta?.removedTotal, 2);
-  assert.equal(it.delta?.reviewed, 2);
+  assert.equal(it.delta?.reviewable, 1);
+  assert.equal(it.delta?.reviewed, 1);
+});
+
+test('长文复核按报告保存的不同复核键计数，保留未再检出总量', () => {
+  const removed = ['甲', '乙', '丙', '丁', '戊'].map(text => ({ text }));
+  const delta = JSON.stringify({ kind: 'revise', claims: { removed, removedTotal: 53 } });
+  const item = historyItemsOf([row({ delta, reviewed_count: 5 })])[0];
+  assert.equal(item.delta?.reviewed, 5);
+  assert.equal(item.delta?.reviewable, 5);
+  assert.equal(item.delta?.removedTotal, 53);
 });
 
 test('质询记录：跨计分口径的旧报告不显示风险差', () => {

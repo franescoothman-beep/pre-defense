@@ -154,9 +154,9 @@ test('页面：人工复核块与「本次未再检出」同组（同一条目�
   // 所以按"真正渲染出这句话的那一行"来定位：`本次未再检出 {totalOf.removed} 条`。
   const i = pageSrc.indexOf('本次未再检出 {totalOf.removed}');
   assert.ok(i > 0, '找不到渲染「本次未再检出」的那处 JSX');
-  const region = pageSrc.slice(i, i + 3000);
+  const region = pageSrc.slice(i, pageSrc.indexOf('{totalOf.added > 0 ?', i));
   assert.ok(region.includes('cd-review'), '复核开关必须紧跟在「本次未再检出」的条目里');
-  assert.ok(region.includes('claims.removed.map'), '复核开关要逐条渲染在 removed 列表内');
+  assert.match(region, /filtered\.slice\(first, first \+ pageSize\)\.map/, '只渲染当前页的复核开关');
 });
 
 // ── 样式纪律 ────────────────────────────────────────────────────────────────

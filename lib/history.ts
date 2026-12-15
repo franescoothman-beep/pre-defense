@@ -8,7 +8,7 @@
 // - 材料风险越高越危险；临场表现越高越好 —— 字段分开、方向分开。
 // - drill 是同一份材料的回答练习，不显示风险分差（C17）；只有 revise 才显示风险前后变化。
 
-import { overallOfCells, overallScoreOf, reportPayloadOf } from './report';
+import { claimKey, overallOfCells, overallScoreOf, reportPayloadOf } from './report';
 import type { RiskCell } from './report';
 
 export type HistoryMode = 'quick' | 'full' | 'revise' | 'drill' | 'unknown';
@@ -28,6 +28,7 @@ export type HistoryDelta = {
   /** 只在 kind=revise 且两侧都有分时有值；负值 = 材料风险下降 */
   riskChange: number | null;
   removedTotal: number;
+  reviewable?: number;
   reviewed: number;
   added: number;
 };
@@ -113,7 +114,16 @@ function deltaOf(payload: ReturnType<typeof reportPayloadOf>, reviewedRaw: unkno
   const removedTotal = removedDeclared !== null ? Math.max(0, Math.floor(removedDeclared)) : (removed ?? 0);
   const addedDeclared = finiteNumber(claims.addedTotal);
   const added = addedDeclared !== null ? Math.max(0, Math.floor(addedDeclared)) : (Array.isArray(claims.added) ? claims.added.length : 0);
-  const reviewed = Math.min(removedTotal, nonNegInt(reviewedRaw));
+  // 报告仅保存展示的条目。同一复核键只接受一份结论。
+  const keys = new Set<string>();
+  if (Array.isArray(claims.removed)) {
+    for (const item of claims.removed) {
+      if (typeof item?.text === 'string') keys.add(claimKey(item.text));
+    }
+  }
+  keys.delete('');
+  const reviewable = keys.size;
+  const reviewed = Math.min(reviewable, nonNegInt(reviewedRaw));
 
   return {
     kind: 'revise',
@@ -122,6 +132,7 @@ function deltaOf(payload: ReturnType<typeof reportPayloadOf>, reviewedRaw: unkno
     nowRisk: caliberMismatch ? null : now,
     riskChange: !caliberMismatch && prev !== null && now !== null ? now - prev : null,
     removedTotal,
+    reviewable,
     reviewed,
     added,
   };

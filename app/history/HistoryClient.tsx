@@ -68,7 +68,7 @@ export default function HistoryPage() {
     <>
       <div className="history-ribbon">
         <b>预演</b>
-        <span>质询记录 · 每一场预演都能找回来</span>
+        <span>质询记录 · 最近 50 场预演</span>
       </div>
 
       <main className="history-shell">
@@ -84,7 +84,7 @@ export default function HistoryPage() {
         </header>
 
         <p className="history-lede">
-          这里只列这台设备保存的预演场次。报告是当时的共识快照，人工复核与后续练习另存；
+          这里最多显示本机最近 50 场预演。报告保留生成时的结果，人工复核与后续练习另存。
           关掉页面后，可以从这里回到报告，或继续没答完的那一场。
         </p>
 
@@ -205,8 +205,8 @@ export default function HistoryPage() {
                       {hasReview && d ? (
                         <div className="history-review">
                           <span>人工复核</span>
-                          <b>{d.reviewed} / {d.removedTotal}</b>
-                          <small>本次未再检出的条目，由你逐条判断是否真的解决</small>
+                          {(d.reviewable ?? 0) > 0 ? <b>{d.reviewed} / {d.reviewable}</b> : <b>无可复核项</b>}
+                          <small>本次未再检出 {d.removedTotal} 条，报告中可复核 {d.reviewable ?? 0} 项</small>
                         </div>
                       ) : null}
                     </div>

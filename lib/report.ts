@@ -306,7 +306,7 @@ export type ClaimDiff = {
   /**
    * 【2026-12-13 W4】截断必须自证。
    *
-   * 上面四个数组都被 `slice(0, maxItems)` 截过（默认 5 条），
+   * 新报告完整保存未再检出的条目，其他列表和旧报告可能只保留前 5 条，
    * 但页面原来直接写 `claims.removed.length` → 说「7 条风险下调」时其实只列了 5 条。
    * 少报不是"排版少一行"，是**陈述了错误的数字**：用户会以为只改了 5 条。
    * 所以真实总数必须单独带出来，页面写「共 N 条 · 只列前 M 条」。
@@ -391,7 +391,7 @@ export function claimDiffOf(
     nowTotal: now.length,
     kept: matched.length,
     added: sortedByRisk(added).slice(0, maxItems).map(brief),
-    removed: sortedByRisk(removed).slice(0, maxItems).map(brief),
+    removed: sortedByRisk(removed).map(brief),
     riskUp: riskUp.slice(0, maxItems),
     riskDown: riskDown.slice(0, maxItems),
     absenceFilled,

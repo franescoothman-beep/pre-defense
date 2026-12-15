@@ -1167,6 +1167,16 @@ function DeltaBlock({
   /** 与后端 claimKey() 同源：去空白与标点。两边必须一致，否则复核结论会对不上条目。 */
   const reviewKeyOf = (text: string) => text.replace(/[\s\p{P}\p{S}]/gu, '');
   const reviewOf = (key: string): ReviewVerdict => reviews[key] ?? 'unreviewed';
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [reviewPage, setReviewPage] = useState(0);
+  const reviewItems = (claims?.removed ?? []).map(c => ({ ...c, key: reviewKeyOf(c.text) }));
+  const keys = new Set(reviewItems.map(c => c.key).filter(Boolean));
+  const pending = [...keys].filter(k => reviewOf(k) === 'unreviewed').length;
+  const filtered = pendingOnly ? reviewItems.filter(c => c.key && reviewOf(c.key) === 'unreviewed') : reviewItems;
+  const pageSize = 5;
+  const pageCount = Math.ceil(filtered.length / pageSize);
+  const page = Math.max(0, Math.min(reviewPage, pageCount - 1));
+  const first = page * pageSize;
 
   const setReview = useCallback(
     async (claimKey: string, verdict: ReviewVerdict) => {
@@ -1297,7 +1307,7 @@ function DeltaBlock({
           </p>
           {truncated ? (
             <p className="cd-trunc">
-              下面每组最多列 5 条；括号里的「共 N 条」是真实总数，不是列表长度。
+              部分分组只保留了前几条明细，标题显示该组总数。
             </p>
           ) : null}
           {totalOf.removed > 0 ? (
@@ -1311,16 +1321,37 @@ function DeltaBlock({
               */}
               <span className="cd-label is-good">
                 本次未再检出 {totalOf.removed} 条
-                {totalOf.removed > claims.removed.length ? `（只列前 ${claims.removed.length} 条）` : ''}
+                {totalOf.removed > claims.removed.length ? `（旧报告只保存了前 ${claims.removed.length} 条）` : ''}
               </span>
+              {reviewItems.length > 1 && (
+                <div className="review-tools">
+                  <span role="status">已复核 {keys.size - pending} / {keys.size} 项</span>
+                  <button type="button" className={'rv-btn' + (pendingOnly ? ' is-on' : '')}
+                    aria-pressed={pendingOnly} disabled={saving !== null}
+                    onClick={() => { setPendingOnly(!pendingOnly); setReviewPage(0); }}>
+                    只看未复核（{pending}）
+                  </button>
+                  {pageCount > 1 && (
+                    <nav aria-label="复核列表翻页">
+                      <button type="button" className="rv-btn" disabled={!page || saving !== null}
+                        onClick={() => setReviewPage(page - 1)}>上一页</button>
+                      <span aria-live="polite">{page + 1} / {pageCount}</span>
+                      <button type="button" className="rv-btn" disabled={page + 1 >= pageCount || saving !== null}
+                        onClick={() => setReviewPage(page + 1)}>下一页</button>
+                    </nav>
+                  )}
+                </div>
+              )}
+              {keys.size < reviewItems.length && <p className="cd-trunc">相同问题共用复核结论。没有有效文字的条目不计入进度。</p>}
+              {pendingOnly && !pending && <p role="status">已完成全部可复核项。关闭筛选可查看或修改结论。</p>}
               <ul>
-                {claims.removed.map((c, i) => {
+                {filtered.slice(first, first + pageSize).map((c, i) => {
                   // 【每条都要有人工判定】系统只能说"这一轮没再抽到这条"，
                   // 说"已解决"必须有人的判断 —— 所以默认值是「未复核」，不是「已解决」。
-                  const key = reviewKeyOf(c.text);
+                  const key = c.key;
                   const cur = reviewOf(key);
                   return (
-                    <li key={`rm-${i}`}>
+                    <li key={`rm-${first + i}-${key}`}>
                       <span className="cd-dim">{DIM_CN[c.dimension as Dim] ?? c.dimension}</span>
                       {c.text}
                       <span className="cd-review" role="group" aria-label="人工复核结论">
@@ -1330,7 +1361,7 @@ function DeltaBlock({
                             type="button"
                             className={`rv-btn${cur === v ? ' is-on' : ''}${v === 'unreviewed' ? ' is-default' : ''}`}
                             aria-pressed={cur === v}
-                            disabled={saving === key}
+                            disabled={!key || saving !== null}
                             onClick={() => void setReview(key, v)}
                           >
                             {REVIEW_LABEL[v]}
