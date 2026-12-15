@@ -18,6 +18,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Compare } from './Compare';
+import type { Change } from '@/lib/passages';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { exportFilenameOf, reportToMarkdown } from '@/lib/report-export';
@@ -215,6 +217,7 @@ type ReportResp = {
     mainsPlanned: number;
     personas: Array<{ id: string; name: string; role: string; dimension: Dim }>;
     trajectory: Trajectory[];
+    changes?: Change[] | null;
     drillFrom: string | null;
     board: BoardRow[];
     overallRisk: number | null;
@@ -711,6 +714,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
         ) : null}
 
         {/* ── 二练对比：revise 比风险 / drill 比表现（C17）── */}
+        {ctx?.changes && <Compare rows={ctx.changes} />}
         {delta ? (
           <DeltaBlock
             delta={delta}

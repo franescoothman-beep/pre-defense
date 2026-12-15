@@ -17,6 +17,7 @@ import { reviewsForItems } from '@/lib/review';
 import { loadSession, loadPersonas, loadTurns, loadClaimsOfDoc, loadBlocksOfDoc, personaOfTurn } from '@/lib/session';
 import { MODE_MATRIX, mainsDoneOf, mainsNeededOf } from '@/lib/state';
 import { savedReportSource } from '@/lib/report';
+import { comparePassages } from '@/lib/passages';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,8 +46,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const claimById = new Map(claims.map((c) => [c.id, c]));
   const payload = reportPayloadOf(row, reportId);
   const source = savedReportSource(payload.coverage);
+  const previous = session.mode === 'revise' && session.drillFrom ? loadSession(session.drillFrom) : null;
+  const earlier = previous ? loadBlocksOfDoc(previous.docId) : [];
   const caliber = riskCaliberOf(payload.material_risk);
-  const blocks = caliber === SCOPE_CHECKED_CALIBER && claims.some((c) => c.locatorKind === 'absence')
+  const blocks = previous || (caliber === SCOPE_CHECKED_CALIBER && claims.some((c) => c.locatorKind === 'absence'))
     ? loadBlocksOfDoc(session.docId)
     : [];
 
@@ -168,6 +171,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       totals: { scored: totals.scored, pending: totals.pending, caliber },
       /** 复练：本场是从哪一场复练出来的（null = 这是首场） */
       drillFrom: session.drillFrom,
+      changes: earlier.length && blocks.length ? comparePassages(earlier, blocks) : null,
       /** 质询风险看板：3 行（质疑类型）× 4 列（维度） */
       board,
       /**
