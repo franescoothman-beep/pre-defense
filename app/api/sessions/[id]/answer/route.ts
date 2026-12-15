@@ -22,8 +22,10 @@ import { demoSlotOfDoc } from '@/lib/seed-sync';
 import { q } from '@/lib/db';
 import { callLLM, LlmError, budgetLeft } from '@/lib/llm';
 import { loadSession, loadTurns, loadPersonas, loadClaimsOfDoc, loadAnchor, askedClaimIdsOf, loadBlocksOfDoc, personaOfTurn } from '@/lib/session';
+import { evidence } from '@/lib/cross-review';
 import { EVALUATE_SYSTEM, buildEvaluateUser, EvaluateSchema, scoreToPercent } from '@/lib/prompts/evaluate.v1';
 import { gradeLocators, verifiedOkOf, validateFollowup, roundOfSeq } from '@/lib/grade';
+import { checkExperiment } from '@/lib/evidence-check';
 import { decide, MODE_MATRIX, judgesOf, mainsDoneOf, mainsNeededOf, FALLBACK_FOLLOWUP, type Turn } from '@/lib/state';
 
 export const dynamic = 'force-dynamic';
@@ -170,7 +172,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
               page: currentClaim.page,
             }
           : null,
-        source: anchor?.source ?? '',
+        source: (anchor?.source ?? '') + (isMockMode() ? '' :
+          '\n补充材料节选（方括号为原文段号，未展示部分不可推断为缺失）\n' + evidence(blocks)),
         answer,
         candidates: candidates.slice(0, 6).map((c) => ({
           id: c.id,
@@ -225,6 +228,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   // ---------- 3) 机检 ----------
   const graded = gradeLocators(blocks, data.locators);
+  if (!isMockMode()) {
+    const checked = checkExperiment(answer, blocks.map(b => b.text).join('\n'), data);
+    data.score = checked.score;
+    data.gaps = checked.gaps;
+  }
   const verifiedOk = verifiedOkOf(graded);
 
   // ---------- 4) 追问归属校验 ----------

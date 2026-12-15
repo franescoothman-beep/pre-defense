@@ -40,6 +40,8 @@ import { MODE_MATRIX, judgesOf, mainsDoneOf, mainsNeededOf } from '@/lib/state';
 import { mockBaseOf, isMockMode } from '@/lib/demo';
 import { demoSlotOfDoc } from '@/lib/seed-sync';
 
+import { checkCategories } from '@/lib/evidence-check';
+
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
@@ -177,6 +179,17 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     });
     reportSource = out.meta.mock ? 'mock' : 'real';
     modelOut = out.data as ReportModelOut;
+    if (!out.meta.mock) {
+      const original = blocks.map(b => b.text).join('\n');
+      modelOut.advice = checkCategories(modelOut.advice, original);
+      for (const row of [...modelOut.material_risk, ...modelOut.performance]) {
+        if (row.comment) row.comment = checkCategories(row.comment, original);
+      }
+      for (const row of modelOut.high_risk) {
+        row.why = checkCategories(row.why, original);
+        row.suggestion = checkCategories(row.suggestion, original);
+      }
+    }
   } catch (e) {
     const err = e as LlmError;
     // 【关键降级】报告不能因为模型挂了就缺位。这里必须留日志，然后走模板。

@@ -224,7 +224,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         const replaySlot = isMockMode() ? demoSlotOfDoc(session.docId)?.slot : undefined;
         // 固定题面必须对应固定引文。同一角色有多个高风险条目时，不能只靠排序。
         const cue = [replaySlot === 1 ? '200 条未见样本' : '800 条评测集对召回', 'BERT 句向量召回', '推广到政务'][round - 1];
+        const paired = isMockMode() ? [] : candidates.filter(r =>
+          r.verified === 1 && String(r.text).startsWith('跨段核对：'));
         const pick =
+          paired.find(r => r.type === persona.role) ?? paired[0] ??
+          (isMockMode() ? undefined : candidates.find(r => r.type === persona.role && r.verified === 1)) ??
           (replaySlot !== undefined && cue
             ? candidates.find(r => r.type === persona.role && String(r.quote).includes(cue))
             : undefined) ??
@@ -293,6 +297,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 
         // 显式迭代而不是 for await，原因：generator 的 return 值（校验后的对象）
         // 只有通过迭代器结果的 done/value 才拿得到；for await 会把它丢掉。
+        const definitions = !isMockMode() && paired.includes(pick)
+          ? q.all('select text from blocks where doc_id = ? order by idx', session.docId)
+            .map(row => String(row.text)).filter(text => /编号为|编号从|定义为|记作|单位为/.test(text))
+            .map(text => text.slice(0, 200)).slice(0, 6).join('\n')
+          : '';
         let buffered = '';
         let full = '';
         let streamed = ''; // 解包器已吐给前端的可见文本（用于最终写库兜底）
@@ -322,7 +331,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
               locatorKind: String(pick.locator_kind) as 'quote' | 'absence',
               verified: pick.verified === null ? null : (Number(pick.verified) as 0 | 1),
             },
-            source: anchor.source,
+            source: anchor.source + (definitions ? '\n原文对编号和单位的定义（必须遵守）：\n' + definitions : '') +
+              (isMockMode() ? '' : '\n以下为已问的问题，仅用于去重，不作为事实依据：\n' +
+              loadTurns(session.id).map(t => t.question).filter(Boolean).slice(-6).join('\n')),
             qIndex: progress.qIndex,
             qTotal: progress.qTotal,
             docName: String(q.get(`select name from documents where id = ?`, session.docId)?.name ?? '材料'),

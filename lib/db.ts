@@ -110,6 +110,7 @@ function open(): DatabaseSync {
   // ② 材料列表按内容去重 —— 同一份文件反复上传会产生多个 docId（每次 UUID 都不同），
   //    列表里就会出现一排一模一样的名字，看起来像系统在重复造数据。
   ensureColumn(db, 'documents', 'content_hash', 'TEXT');
+  ensureColumn(db, 'documents', 'extraction_coverage', 'TEXT');
 
   return db;
 }

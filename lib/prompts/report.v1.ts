@@ -158,6 +158,7 @@ export function buildReportUser(input: ReportInput): string {
   lines.push('');
 
   lines.push('【本场问答记录】');
+  lines.push('逐项核对原文中的类别、分母和作者已声明的限制。无法确认类别总数时不得断言只有几类。临场补充和质疑点不能当作原文事实。');
   if (input.turns.length === 0) {
     lines.push('（本场没有作答记录。这是"评审中断后直接出报告"的情况：');
     lines.push('  performance 只能基于已有记录写，**不要编造考生说过的话**；');

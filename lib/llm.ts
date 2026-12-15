@@ -304,6 +304,7 @@ async function callReal(input: CallInput): Promise<{ data: unknown; meta: CallMe
         },
         body: JSON.stringify({
           model,
+          ...(process.env.DEEPSEEK_THINKING === 'disabled' ? { thinking: { type: 'disabled' } } : {}),
           temperature: input.temperature ?? 0.2,
           // 让模型倾向于输出纯 JSON；DeepSeek 兼容该参数
           response_format: { type: 'json_object' },
@@ -601,6 +602,7 @@ async function* streamBody(input: CallInput): AsyncGenerator<string, { data: unk
       },
       body: JSON.stringify({
         model,
+        ...(process.env.DEEPSEEK_THINKING === 'disabled' ? { thinking: { type: 'disabled' } } : {}),
         temperature: input.temperature ?? 0.2,
         response_format: { type: 'json_object' },
         stream: true,

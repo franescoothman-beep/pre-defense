@@ -215,7 +215,11 @@ export const EvaluateOut = z
     // "每条评价至少一条出处"是产品的硬承诺（anchor-verified 的落点），
     // 少于 1 条就说明这条评价无法溯源，必须让它失败并重试。
     locators: z.preprocess(
-      (v) => (Array.isArray(v) ? v.slice(0, 4) : v),
+      (v) => {
+        if (!Array.isArray(v)) return v;
+        // 一处过长引文不应吞掉其他有效证据。没有合规引文时仍触发重试。
+        return v.filter(item => typeof item?.quote !== 'string' || item.quote.length <= 60).slice(0, 4);
+      },
       z.array(LocatorOut).min(1).max(4),
     ),
     followup: z
@@ -260,7 +264,14 @@ export const ReportOut = z.object({
             comment: z.string().min(4).max(200),
             // 【用 ReportLocatorIn 而不是 LocatorOut】模型实测会把这里写成纯字符串数组，
             // 用宽松版规整后才能保留那份本来合格的报告（理由见 ReportLocatorIn 的注释）。
-            locators: z.array(ReportLocatorIn).max(6).default([]),
+            locators: z.preprocess((input) => {
+              if (!Array.isArray(input)) return input;
+              const kept = input.filter(item => {
+                const quote = typeof item === 'string' ? item : item?.quote;
+                return typeof quote !== 'string' || quote.length <= 60;
+              });
+              return kept.length ? kept : input;
+            }, z.array(ReportLocatorIn).max(6).default([])),
           }),
         )
         .max(4),

@@ -37,6 +37,10 @@ type Claim = {
 };
 
 type Coverage = {
+  successfulBatches: number;
+  failedBatches: number;
+  failed: number[];
+  review: string;
   sampledBatches: number;
   totalBatches: number;
   sampled: boolean;
@@ -149,7 +153,10 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
       const found = (d.docs as Array<Doc & { id: string }>).find((x) => x.id === id);
       setDoc(found ?? null);
     }
-    if (c.ok) setClaims(c.claims as Claim[]);
+    if (c.ok) {
+      setClaims(c.claims as Claim[]);
+      setCoverage(c.coverage ?? null);
+    }
   }, []);
 
   useEffect(() => {
@@ -381,12 +388,15 @@ export default function DocPage({ params }: { params: Promise<{ id: string }> })
             ) : null}
 
             {/* 做了抽样就必须说，不许让报告看起来像"审了全部" */}
-            {coverage?.sampled && (
+            {coverage && (
               <div className="err" style={{ borderLeftColor: 'var(--line-2)', background: 'var(--paper-2)' }}>
                 <span className="code" style={{ color: 'var(--muted)' }}>覆盖范围说明</span>
-                这份材料共 {coverage.totalBatches} 个文本批次，受单场预算限制只审了其中{' '}
-                <b>{coverage.sampledBatches}</b> 个（均匀覆盖开头到结尾），跳过了 {coverage.skippedBatches} 个。
-                因此<b>未抽到的部分没有被质疑，不等于没有问题</b>。请把本页理解为抽样结果，而非全量体检。
+                共 {coverage.totalBatches} 批，成功 {coverage.successfulBatches} 批，
+                失败 {coverage.failedBatches} 批，跳过 {coverage.skippedBatches} 批。
+                {coverage.failedBatches > 0 && <>第 {coverage.failed.join('、')} 批抽取失败，建议重新抽取。</>}
+                {coverage.sampled && <>未抽到的部分仍需核对。</>}
+                {coverage.review === 'failed' && <>跨段核对失败，请人工复核。</>}
+                {coverage.review === 'partial' && <>部分跨段核对失败或引文无法定位，请人工复核。</>}
               </div>
             )}
 
