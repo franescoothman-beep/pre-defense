@@ -52,3 +52,14 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+:root { --muted: #6b604f; }
+:focus-visible {outline:2px solid var(--red);outline-offset:3px}
+@media(min-width:1150px){
+  :root {--container: min(1240px,94vw)}
+  .chat-shell .chat-cols {grid-template-columns:minmax(0,1fr) minmax(340px,32%)}
+  .chat-shell .answer-input {font-size:16px;line-height:1.6;background:var(--paper-3)}
+  .chat-shell .answer-label {font-size:13px;color:var(--ink-2)}
+  .report-cover .report-nav-link,.report-cover .report-export-btn {font-size:13px;padding:5px 10px}
+  .report-shell .workbench {box-shadow:var(--shadow-1)}
+}
