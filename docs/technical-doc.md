@@ -1,5 +1,5 @@
 > 传智杯「AI 创新应用挑战赛」参赛作品 · 赛道 id=10039 · 个人赛
-> 国赛 v3　2026 年 12 月 14 日　产品实现 7a97d0f　评测记录 75e1952
+> 国赛 v3.2　2026 年 12 月 15 日　功能提交 547ddb5　评测记录 75e1952
 
 **复核路径**　用 Node 24 在项目目录执行 `npm ci` 和 `npm run demo`，选择原稿进入快速评审。查看材料风险、跳回原文，换用改后样例重审并给出人工复核意见。第 2 章解释计分，第 3 章说明架构，第 4 章列出验证命令，第 5 章报告实时抽取对照。
 
@@ -250,7 +250,7 @@ Prompt 里写了"已追问 2 次就不要再追"，但**规则不能只写在 Pr
 
 1. **`lib/schemas.ts` 的 zod 校验** —— 结构、枚举、长度；
 2. **`lib/locator.ts` 的机检** —— `quote` 走逐字命中，`absence` 走 scope 合法性；
-3. **归属校验** —— `followup.target_claim_id` 必须在本场的候选清单里，否则**当作不追问处理**（而不是报错中断）。
+3. **归属校验** —— `followup.target_claim_id` 必须在本场的可选清单里，否则**当作不追问处理**（而不是报错中断）。
 
 第 3 条的设计意图：模型偶尔会"幻觉出一个 claim_id"，这时最坏的结果应该是"少问一轮"，
 而不是"整场会话崩掉"。
@@ -310,7 +310,7 @@ lib/                     全部业务逻辑（纯函数优先，可直接单测�
 |---|---|---|---|
 | 1 | **zod 契约先行** | 先写 `lib/schemas.ts`，模型输出、API 载荷、fixture 全用同一套 schema | 字段名漂移、枚举值乱写、模型返回旧结构 |
 | 2 | **纯函数隔离** | 状态机（`state.ts`）、机检（`locator.ts`）、聚合（`grade.ts`）都是纯函数 | 规则散落在 route handler 里，改一处漏三处 |
-| 3 | **测试闸门** | 553 项测试 + 68 项 `npm run test:fixtures`（2026-12-14 复验） | 改 prompt/schema 后 mock 静默返回旧结构 |
+| 3 | **测试闸门** | 577 项测试 + 68 项 `npm run test:fixtures`（2026-12-15 复验） | 改 prompt/schema 后 mock 静默返回旧结构 |
 | 4 | **安全基线 S1–S6** | 白名单 + 魔数 + 服务端落盘名（见 §3.5） | 上传通道被打穿 |
 | 5 | **禁用 `dangerouslySetInnerHTML`** | 模型输出一律文本切分渲染，quote 高亮用字符区间 | XSS —— 模型输出是不可信输入 |
 | 6 | **铁律清单 + AI 日志** | `CLAUDE.md` 九条铁律 + 每次会话写 `docs/ai-logs/`（含 Bug 与修复过程） | AI 反复踩同一个坑 |
@@ -428,6 +428,12 @@ export function setMode(mode: AppMode): boolean { /* 写 globalThis.__appMode，
 **布局必须按请求渲染。** `app/layout.tsx` 标 `dynamic = 'force-dynamic'`，因为模式可在运行期改变；
 若整棵树被构建期静态化成一张"冻结在 MOCK_LLM"的 HTML，切换后角标与档位就会撒谎。
 
+## 3.8 只读记录页与离线导出
+
+用户从首页或报告返回质询记录时，/api/history 按时间倒序读取本机最近 50 场。接口从 sessions、documents 和 reports 取得场次、材料名和已保存的报告。读取过程不写入数据库，也不调用模型。旧报告缺少字段或解析失败时，页面仍保留可用信息，缺失的分数留空。
+
+改稿重审显示可比的材料风险变化和人工复核进度。同稿复练隐藏材料分差，进行中的场次只显示状态与继续入口。打开报告并导出 Markdown 时，页面重新读取已保存的数据，使最新复核结论随文件一起保存。排版函数沿用原评分，不重算报告。本机和内网原文链接转成站内路径，读者可在原环境启动应用后回查。
+
 ---
 
 # 4. 可复现性论证
@@ -451,7 +457,7 @@ node --import ./tests/hooks.mjs scripts/national-evidence.mjs --replay
 npm run demo
 ```
 
-测试 553 项通过，回放契约检查 68 项通过。启动服务后按 README 设置 BASE，依次运行 verify-demo-loop、verify-demo-revise、verify-reviews 三个脚本。复核接口支持保存与读取，拒绝非法结论。实测写入复核后原报告逐字节相同。
+v3.2 通过 577 项测试，回放契约检查 68 项、0 失败。真实模型端到端 31/31 为旧版 8cc4fe0 的记录，本版未重跑真实模型。启动服务后按 README 设置 BASE，依次运行 verify-demo-loop、verify-demo-revise、verify-reviews 三个脚本。复核接口支持保存与读取，拒绝非法结论。实测写入复核后原报告逐字节相同。
 
 ## 4.3 fresh clone 为什么曾经走不通（一个真实的可复现性故障）
 
@@ -653,7 +659,7 @@ M1 三次抽取分别计得 72、71、73 分，极差 2 分。三次原位引文
 |---|---|
 | `lib/` | 解析、定位、调度、计分与数据存储 |
 | `app/api/` | 会话、答题、报告与人工复核接口 |
-| `tests/` | 553 项测试（2026-12-14 复验） |
+| `tests/` | 577 项测试（2026-12-15 复验） |
 | `fixtures/llm/` | 五阶段回放剧本（`{notes, seq:[{inputHash, response}]}`） |
 | `fixtures/demo/` | 内置样例（sample-paper.docx + blocks.json） |
 | `scripts/` | 录制 / 校验 / 评测 / 复现验证脚本 |
