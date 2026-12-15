@@ -16,6 +16,7 @@ import { checkUpload, safeUploadName, displayNameOf, MAX_BYTES } from '@/lib/sec
 import { extract, toBlockRows, ExtractError } from '@/lib/extract';
 import { boundaryOf, parseMultipartFile } from '@/lib/multipart';
 import { q, tx } from '@/lib/db';
+import { duplicateRevision } from '@/lib/revision';
 import { checkDemoOnly, sha256Of } from '@/lib/demo';
 
 export const dynamic = 'force-dynamic';
@@ -162,6 +163,13 @@ async function handleUpload(req: Request): Promise<Response> {
     return fail(demoGuard.code, demoGuard.message, 400);
   }
 
+  const contentHash = sha256Of(part.bytes);
+  const previous = new URL(req.url).searchParams.get('revise');
+  if (previous) {
+    const duplicate = duplicateRevision(previous, contentHash);
+    if (duplicate) return duplicate;
+  }
+
   // 先在内存里解析：解析不出来的文件根本不该落盘，避免堆一堆没用的孤儿文件
   let parsed;
   try {
@@ -181,9 +189,6 @@ async function handleUpload(req: Request): Promise<Response> {
   const now = new Date().toISOString();
   const displayName = displayNameOf(part.filename || '未命名材料');
   const rows = toBlockRows(docId, parsed.blocks);
-  // 内容指纹：落库后，材料列表可以按它去重（同一份文件反复上传不再出现一排同名条目），
-  // 演示模式判定"是不是内置样例"也有持久化依据。
-  const contentHash = sha256Of(part.bytes);
 
   // 材料 + 全部文本块必须原子落库：只写进 documents 而块没了，
   // 后面所有 claim 的 block_idx 都会指向空——这种半成品数据比没有更糟。

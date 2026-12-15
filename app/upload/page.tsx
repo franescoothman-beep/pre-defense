@@ -198,7 +198,7 @@ export default function UploadPage() {
         xhr.onerror = () => resolve({ ok: false, data: { message: '网络中断，上传失败。' } });
       });
 
-      xhr.open('POST', '/api/docs');
+      xhr.open('POST', reviseFrom ? '/api/docs?revise=' + encodeURIComponent(reviseFrom) : '/api/docs');
       xhr.send(body);
 
       const res = await done;
@@ -215,7 +215,7 @@ export default function UploadPage() {
       setDoc(j);
       void loadList();
     },
-    [loadList],
+    [loadList, reviseFrom],
   );
 
   const onPick = useCallback(

@@ -5,6 +5,7 @@
 // 所以模型返回的 claim_id 一律要过一遍存在性校验，对不上就丢弃换人，绝不"反正问出来了就用"。
 
 import { q, tx } from '@/lib/db';
+import { duplicateRevision } from '@/lib/revision';
 import { callLLM } from '@/lib/llm';
 import {
   PERSONAS_SYSTEM,
@@ -101,11 +102,15 @@ async function handleCreate(req: Request): Promise<Response> {
     );
   }
 
-  const doc = q.get('select id, name from documents where id = ?', docId);
+  const doc = q.get('select id, name, content_hash from documents where id = ?', docId);
   if (!doc) {
     return Response.json({ ok: false, code: 'E_NO_DOC', message: '找不到这份材料。' }, { status: 404 });
   }
 
+  if (mode === 'revise' && typeof body.drillFrom === 'string') {
+    const duplicate = duplicateRevision(body.drillFrom, doc.content_hash, docId);
+    if (duplicate) return duplicate;
+  }
   const claims = loadClaims(docId);
   if (claims.length === 0) {
     return Response.json(
