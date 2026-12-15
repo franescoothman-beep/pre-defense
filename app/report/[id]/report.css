@@ -22,6 +22,8 @@
 
 /* ── 深墨封面带：全站唯一的深色块，报告的身份 ── */
 .report-cover {
+  --red-line: var(--red-on-ink);
+  --muted: var(--line-2);
   background: var(--ink);
   color: var(--paper-3);
   border-bottom: 2px solid var(--red);

@@ -123,7 +123,8 @@ export type ExportReport = {
     overallRisk?: number | null;
     overallPerf?: number | null;
     totals?: { scored?: number; pending?: number; caliber?: string };
-    mock?: boolean;
+    mock?: boolean | null;
+    reportSource?: 'mock' | 'real' | 'template' | 'unknown';
     reviews?: Array<{ claimKey?: string; verdict?: string }>;
   } | null;
 };
@@ -333,9 +334,10 @@ export function reportToMarkdown(report: ExportReport, options: ExportOptions = 
   p('> - 未核验的引文或范围不计入风险分，但**不等于零风险**；请按原文核对。');
   if (ctx) {
     p();
-    p(ctx.mock
-      ? '> **MOCK 演示模式**：本报告由内置样例回放生成，不是实时模型对真实材料的评审。'
-      : '> 本报告为真实模型模式生成；请结合实际材料复核。');
+    if (ctx.mock) p('> **MOCK 演示模式**：报告评语来自固定回放，示例评分不评价你的实际回答。');
+    else if (ctx.mock === false) p('> 报告评语由实时模型生成，请结合实际材料复核。');
+    else if (ctx.reportSource === 'template') p('> 模型评语不可用，报告使用本地模板。');
+    else p('> 历史报告未记录评语来源，无法确认是否使用实时模型。');
   }
   p();
 

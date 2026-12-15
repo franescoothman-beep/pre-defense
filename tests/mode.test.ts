@@ -113,8 +113,18 @@ test('布局：模式切换控件必须全局挂载（每页都能切）', () =>
   assert.ok(src.includes('ModeSwitch'), 'layout 必须挂 ModeSwitch');
 });
 
-test('报告接口：mock 事实必须走统一出口，不能再读启动期 env 字面量', () => {
-  const src = fs.readFileSync('app/api/reports/[id]/route.ts', 'utf8');
-  assert.ok(src.includes('isMockMode()'), '报告页脚注的事实要能反映运行期切换');
-  assert.ok(!src.includes("process.env.MOCK_LLM === '1'"), '不允许残留启动期 env 判定（会产生"谎称回放"）');
+test('报告评语依据生成时的来源标记，切换运行模式不改变历史记录', async () => {
+  const { savedReportSource, reportPayloadOf } = await import('../lib/report.ts');
+  try {
+    for (const mode of ['mock', 'real'] as const) {
+      setMode(mode);
+      for (const source of ['mock', 'real', 'template']) {
+        const row = { coverage: JSON.stringify({ reportSource: source }) };
+        assert.equal(savedReportSource(reportPayloadOf(row, 's').coverage), source);
+      }
+      for (const coverage of ['{}', 'null', '{', '{"reportSource":"bad"}']) {
+        assert.equal(savedReportSource(reportPayloadOf({ coverage }, 's').coverage), 'unknown');
+      }
+    }
+  } finally { resetMode(); }
 });

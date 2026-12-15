@@ -137,6 +137,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     advice: string;
   };
 
+  let reportSource: 'mock' | 'real' | 'template' = 'template';
   let modelOut: ReportModelOut | null = null;
 
   // 【2026-12-13 W4】内置样例的 report 需要按槽位取：原版 / 改后稿各有一条评语。
@@ -174,6 +175,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
       temperature: 0.3,
       ...(demoSlot === null ? {} : { replaySeq: mockBaseOf('report', demoSlot) }),
     });
+    reportSource = out.meta.mock ? 'mock' : 'real';
     modelOut = out.data as ReportModelOut;
   } catch (e) {
     const err = e as LlmError;
@@ -371,6 +373,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     material_risk: JSON.stringify(materialRisk),
     performance: JSON.stringify(performance),
     coverage: JSON.stringify({
+      reportSource,
       risk: coverage.risk,
       perf: coverage.perf,
       note: coverage.note,

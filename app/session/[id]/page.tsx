@@ -39,6 +39,7 @@ type ApiPersona = {
 };
 
 type ApiSession = {
+  mock: boolean;
   state: string;
   mode: string;
   modeLabel: string;
@@ -952,7 +953,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
               {verdict ? (
                 <section className="verdict" aria-label="本问判分">
                   <div className="verdict-head">
-                    <span className="verdict-label">本问得分</span>
+                    <span className="verdict-label">{data?.mock ? '回放示例分' : '本问得分'}</span>
                     {verdict.degraded ? (
                       <span className="verdict-degraded">（评委这次没能给出评价，回答已保存）</span>
                     ) : (
@@ -1052,14 +1053,14 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
               {canAnswer ? (
                 <div className="answer">
                   <div className="answer-label">
-                    <span>你的回答</span>
+                    <span>{data?.mock ? '模拟作答 · 追问和评分固定，不随输入改变' : '你的回答'}</span>
                     {restored ? <span className="restored">· 已恢复草稿</span> : null}
                   </div>
                   <textarea
                     className="answer-input"
                     value={answer}
                     onChange={(e) => setAnswer(e.target.value)}
-                    placeholder="就这一问作答。先给结论，再给依据——评委接下来会顺着你说的追问。"
+                    placeholder={data?.mock ? "写下你的思路，再对照示例反馈。" : "先给结论，再给依据。评委可能根据回答追问。"}
                     aria-label="作答输入框"
                     disabled={submitting}
                   />
@@ -1071,7 +1072,7 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
                       onClick={submit}
                       disabled={submitting || answer.trim() === ''}
                     >
-                      {submitting ? '评委正在看…' : '提交并判分'}
+                      {data?.mock ? (submitting ? '回放中…' : '提交并看示例') : (submitting ? '评委正在看…' : '提交并判分')}
                     </button>
                   </div>
                   <div className="answer-note">

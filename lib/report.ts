@@ -726,6 +726,11 @@ export function actionabilityOf(claims: ClaimRow[]) {
   return { total, absence, ratio: total ? absence / total : 0 };
 }
 
+export function savedReportSource(coverage: unknown) {
+  const source = (coverage as { reportSource?: unknown } | null)?.reportSource;
+  return source === 'mock' || source === 'real' || source === 'template' ? source : 'unknown';
+}
+
 /** 报告的对外结构（落库行 → JSON）。GET /api/reports/:id 与 POST /end 共用，避免两处结构分叉。 */
 export function reportPayloadOf(row: Record<string, unknown>, sessionId: string) {
   const parse = <T>(v: unknown, fallback: T): T => {

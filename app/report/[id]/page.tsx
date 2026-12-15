@@ -221,7 +221,8 @@ type ReportResp = {
     overallPerf: number | null;
     /** 「计分 N / 待核验 M」的唯一来源；caliber 判定旧报告口径 */
     totals?: { scored: number; pending: number; caliber: 'v1' | 'v2-verified-only' | 'v3-scope-checked' };
-    mock: boolean;
+    mock: boolean | null;
+    reportSource?: 'mock' | 'real' | 'template' | 'unknown';
     /**
      * 人工复核结论（W4-C）。只包含「本次未再检出」那一组的条目；
      * 没写过行的条目由服务端补成 unreviewed，页面据此渲染四态开关的初始位置。
@@ -434,6 +435,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
               <h1 className="report-title">{ctx?.docName ?? '材料'}</h1>
               <div className="report-meta">
                 <span>{ctx?.modeLabel ?? ''}</span>
+                <span>报告评语 · {ctx?.mock ? 'MOCK 固定回放' : ctx?.mock === false ? '实时模型' : ctx?.reportSource === 'template' ? '本地模板' : '来源未记录'}</span>
                 {ctx ? (
                   <span>
                     主问 {ctx.mains} / {ctx.mainsPlanned} · 评委 {ctx.judgeCount} 位
@@ -1082,7 +1084,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
         {/* MOCK 角标：回放数据必须当场说清楚，不能让演示数据被当成真实模型输出 */}
         {ctx?.mock ? (
           <p className="report-foot">
-            MOCK 演示模式 · 本报告的所有评委发言均为录制回放，不是实时模型输出。
+            MOCK 演示模式 · 报告评语来自固定回放，示例评分不评价你的实际回答。
           </p>
         ) : null}
         <nav className="report-foot-nav" aria-label="报告之后的去处">

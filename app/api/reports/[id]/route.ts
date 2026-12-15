@@ -16,7 +16,7 @@ import { absenceScopeIsValid } from '@/lib/locator';
 import { reviewsForItems } from '@/lib/review';
 import { loadSession, loadPersonas, loadTurns, loadClaimsOfDoc, loadBlocksOfDoc, personaOfTurn } from '@/lib/session';
 import { MODE_MATRIX, mainsDoneOf, mainsNeededOf } from '@/lib/state';
-import { isMockMode } from '@/lib/demo';
+import { savedReportSource } from '@/lib/report';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +44,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const claims = loadClaimsOfDoc(session.docId);
   const claimById = new Map(claims.map((c) => [c.id, c]));
   const payload = reportPayloadOf(row, reportId);
+  const source = savedReportSource(payload.coverage);
   const caliber = riskCaliberOf(payload.material_risk);
   const blocks = caliber === SCOPE_CHECKED_CALIBER && claims.some((c) => c.locatorKind === 'absence')
     ? loadBlocksOfDoc(session.docId)
@@ -176,15 +177,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
        */
       overallRisk: overallOfCells(payload.material_risk as never),
       overallPerf: overallScoreOf(payload.performance as never),
-      /**
-       * MOCK 角标事实。
-       * 【为什么由服务端给】模式是服务端事实，客户端读不到；
-       * 报告页是 client component，不能直接渲染服务端的 MockBadge（footer 形态），
-       * 所以把事实随数据一起带出来，页脚照实写一句。
-       * 【为什么走 getMode()】运行期可被 /api/mode 切换，不能再用启动期 env 字面量，
-       * 否则切到真实模式后报告页脚注还会谎称"录制回放"。
-       */
-      mock: isMockMode(),
+      // 报告来源以生成时保存的返回值为准，运行开关只影响接下来的调用。
+      reportSource: source,
+      mock: source === 'unknown' || source === 'template' ? null : source === 'mock',
       // 覆盖缺口必须显式给出：quick 档只问 3 问，必然覆盖不满 4 维，
       // 报告页要写"本场 3 问，覆盖 3/4 维 · 完整评审请切 full 档"，而不是假装都覆盖了。
       personas: personas.map((p) => ({

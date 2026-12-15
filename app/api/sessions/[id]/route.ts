@@ -30,6 +30,7 @@ import {
   type PersonaRow,
 } from '@/lib/session';
 import { MODE_MATRIX } from '@/lib/state';
+import { isMockMode } from '@/lib/mode';
 import { q } from '@/lib/db';
 import type { GradedLocator } from '@/lib/grade';
 
@@ -78,6 +79,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
   return Response.json({
     ok: true,
+    mock: isMockMode(),
     sessionId: session.id,
     // docId 给右侧原文侧栏用（它要按材料取全篇段落，见 app/api/docs/[id]/blocks）。
     // 放在这里而不是让前端从别处猜：会话自己就知道审的是哪份材料。
