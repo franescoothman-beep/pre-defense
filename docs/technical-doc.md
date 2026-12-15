@@ -310,7 +310,7 @@ lib/                     全部业务逻辑（纯函数优先，可直接单测�
 |---|---|---|---|
 | 1 | **zod 契约先行** | 先写 `lib/schemas.ts`，模型输出、API 载荷、fixture 全用同一套 schema | 字段名漂移、枚举值乱写、模型返回旧结构 |
 | 2 | **纯函数隔离** | 状态机（`state.ts`）、机检（`locator.ts`）、聚合（`grade.ts`）都是纯函数 | 规则散落在 route handler 里，改一处漏三处 |
-| 3 | **测试闸门** | 577 项测试 + 68 项 `npm run test:fixtures`（2026-12-15 复验） | 改 prompt/schema 后 mock 静默返回旧结构 |
+| 3 | **测试闸门** | 577 项测试 + 77 项 `npm run test:fixtures`（2026-12-15 复验） | 改 prompt/schema 后 mock 静默返回旧结构 |
 | 4 | **安全基线 S1–S6** | 白名单 + 魔数 + 服务端落盘名（见 §3.5） | 上传通道被打穿 |
 | 5 | **禁用 `dangerouslySetInnerHTML`** | 模型输出一律文本切分渲染，quote 高亮用字符区间 | XSS —— 模型输出是不可信输入 |
 | 6 | **铁律清单 + AI 日志** | `CLAUDE.md` 九条铁律 + 每次会话写 `docs/ai-logs/`（含 Bug 与修复过程） | AI 反复踩同一个坑 |
@@ -428,7 +428,11 @@ export function setMode(mode: AppMode): boolean { /* 写 globalThis.__appMode，
 **布局必须按请求渲染。** `app/layout.tsx` 标 `dynamic = 'force-dynamic'`，因为模式可在运行期改变；
 若整棵树被构建期静态化成一张"冻结在 MOCK_LLM"的 HTML，切换后角标与档位就会撒谎。
 
+原稿与改后稿各自维护问题和判分序列。快速评审会追问，改稿重审只问三个主问。分开读取可以避免把原稿第二轮追问的反馈分配给改稿第二位评委。改稿为教学示例，题面和反馈按材料编写，不用于证明真实模型能力。
+
 ## 3.8 只读记录页与离线导出
+
+报告生成时，把实际调用返回的来源写入报告快照。模板降级另作标记，历史记录缺少来源时不作推断。切换当前运行模式不改变既有报告的来源。
 
 用户从首页或报告返回质询记录时，/api/history 按时间倒序读取本机最近 50 场。接口从 sessions、documents 和 reports 取得场次、材料名和已保存的报告。读取过程不写入数据库，也不调用模型。旧报告缺少字段或解析失败时，页面仍保留可用信息，缺失的分数留空。
 
@@ -457,7 +461,7 @@ node --import ./tests/hooks.mjs scripts/national-evidence.mjs --replay
 npm run demo
 ```
 
-v3.2 通过 577 项测试，回放契约检查 68 项、0 失败。真实模型端到端 31/31 为旧版 8cc4fe0 的记录，本版未重跑真实模型。启动服务后按 README 设置 BASE，依次运行 verify-demo-loop、verify-demo-revise、verify-reviews 三个脚本。复核接口支持保存与读取，拒绝非法结论。实测写入复核后原报告逐字节相同。
+v3.2 通过 577 项测试，回放契约检查 77 项、0 失败。真实模型端到端 31/31 为旧版 8cc4fe0 的记录，本版未重跑真实模型。启动服务后按 README 设置 BASE，依次运行 verify-demo-loop、verify-demo-revise、verify-reviews 三个脚本。复核接口支持保存与读取，拒绝非法结论。实测写入复核后原报告逐字节相同。
 
 ## 4.3 fresh clone 为什么曾经走不通（一个真实的可复现性故障）
 
