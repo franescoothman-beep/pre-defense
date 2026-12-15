@@ -1907,3 +1907,14 @@
 .paper-pair mark {background:var(--red-soft);color:var(--red-deep)}
 .paper-pair article+article mark {background:var(--green-soft);color:var(--green);font-weight:600}
 @media(max-width:760px){.paper-pair{grid-template-columns:1fr}}
+
+.practice nav {display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.practice nav button {margin:0;font-size:14px}
+.practice header span:last-child {margin-left:auto;color:var(--green);font-weight:600}
+.practice button[aria-pressed=true],.practice footer button:enabled {background:var(--ink);color:var(--paper)}
+.practice button:disabled {opacity:.62;cursor:default}
+.practice h3 {font-size:18px;font-weight:600;line-height:1.6}
+.practice blockquote {border-left:3px solid var(--red);padding:6px 12px;color:var(--ink-2);margin:12px 0}
+.practice textarea {width:100%;padding:14px;min-height:94px;background:var(--paper-3);border:1px solid var(--line-2);font:15px/1.6 var(--font-sans);margin-bottom:8px}
+.practice label {display:block;cursor:pointer}
+.practice input {accent-color:var(--green)}

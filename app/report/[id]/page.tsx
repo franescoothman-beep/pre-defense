@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Compare } from './Compare';
+import { Practice } from './Practice';
 import type { Change } from '@/lib/passages';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -95,6 +96,7 @@ type Coverage = {
 
 type Trajectory = {
   turnId: string;
+  gaps?: string[];
   seq: number;
   round: number;
   kind: string;
@@ -447,6 +449,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
                 {ctx?.endedAt ? <span>{fmtTime(ctx.endedAt)}</span> : null}
                 <Link className="report-nav-link" href="/history">质询记录</Link>
                 <Link className="report-nav-link" href="/">首页</Link>
+                {ctx?.changes && <a className="report-nav-link" href="#comparison">证据对照</a>}
+                {ctx?.trajectory.some(t=>t.score!=null && t.answer?.trim() && t.question.trim()) &&
+                  <a className="report-nav-link" href="#practice">针对性练习</a>}
                 <button
                   className="report-export-btn"
                   type="button"
@@ -724,6 +729,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
           />
         ) : null}
 
+        {ctx && <Practice key={ctx.sessionId} turns={ctx.trajectory} demo={ctx.reportSource==='mock'} />}
         <div className="report-cols">
           {/* ── 左栏：材料风险（risk_score 越大越糟） ── */}
           <section className="report-col" aria-label="材料风险">
