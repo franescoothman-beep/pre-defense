@@ -152,18 +152,14 @@ export function demoSampleByContentHash(hash: string | null | undefined): DemoSa
 
 // ── 槽位 → 各 phase 在 fixture 里的起始下标 ────────────────────────────────
 
-/** 支持槽位的 phase（只有这三个 fixture 是"按材料"分版本的，见下方说明） */
-export type SlottedPhase = 'claims' | 'personas' | 'report';
+/** 支持槽位的 phase */
+export type SlottedPhase = 'claims' | 'personas' | 'report' | 'question' | 'evaluate';
 
 /**
  * 每个 phase 的槽位起始下标。
  *
- * 为什么不给 `question` / `evaluate` 槽位：
- *   这两个 phase 的 fixture 是**按场次轮次**回放的（q1→q2→q3、答案 1→N），
- *   与"用的是哪份材料"无关 —— revise 档 mainsEach=1/followupsEach=0，
- *   三问的锚点与 quick 完全同指（席位序不变），所以"问什么"不需要分版本。
- *   而"怎么评"必须分版本：旧 report fixture 的评语点名「800 条既调优又评测」，
- *   改后稿已把这条修掉，复用它会让页面自己打自己。
+ * 原稿有三问、两次追问。重审无追问，三次作答不能套用前五条评价的前三条。
+ * 问题、评价按各自材料的槽位循环，避免重练时跨稿读取。
  *
  * 序数组的语义：`[slot0 起始, slot1 起始]`，末尾数字同时是"上一槽位的条数"。
  * 例：claims 的 slot 0 有 2 条（下标 0、1），slot 1 从下标 2 起。
@@ -172,6 +168,8 @@ const MOCK_SLOT_BASE: Record<SlottedPhase, readonly [number, number]> = {
   claims: [0, 2],
   personas: [0, 1],
   report: [0, 1],
+  question: [0, 3],
+  evaluate: [0, 5],
 };
 
 /**

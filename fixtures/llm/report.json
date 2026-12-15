@@ -1,5 +1,5 @@
 {
-  "notes": "MOCK 回放：整场报告（material_risk 评语 / performance 打分 / high_risk / advice）。真实 key 产出。material_risk 的 risk_score 仍由服务端从 claims 聚合，模型只写评语与 locator。固定这份存证的同时修掉了一个真实缺陷：performance 的 dimension 以前没在 prompt 里给枚举值，模型会写中文名导致整份报告校验失败 —— 现已补 prompt 枚举值 + 反例，并在 schema 侧做中文名映射。",
+  "notes": "原稿保留历史模型录制。改后稿为编写的固定教学示例，不能作为实时模型表现证据。",
   "seq": [
     {
       "inputHash": "report1",
@@ -151,17 +151,17 @@
           {
             "dimension": "logic",
             "score": 62,
-            "comment": "被追问时能自己把“调优集即评测集”的因果链讲清，并主动承认泛化性未被验证；但对推广结论只承认缺跨域实测，未拆出推广前需要的验证步骤。"
+            "comment": "先在新领域独立采样，说明评测指标与原场景是否可比。"
           },
           {
             "dimension": "evidence",
             "score": 58,
-            "comment": "对 96.8% 的来源、分母口径、有无留出集均如实交代，没有回避；但下一版留出集的条数与划分方式仍停留在“会切出来”，未给具体方案。"
+            "comment": "改稿已给出 200 条留出样本。还要说明抽样、去重方法，并单列留出集上的准确率。"
           },
           {
             "dimension": "depth",
             "score": 55,
-            "comment": "能识别消融组提示词未改写这一设计缺陷，并说明其后果；但拒答阈值只提“加阈值兜底”，未给出判定依据（相似度分数或片段数），检索器选型也未展开。"
+            "comment": "给出拒答的触发条件，并分别统计误拒率和错误作答率。"
           }
         ],
         "high_risk": [

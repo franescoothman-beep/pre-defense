@@ -15,8 +15,10 @@
 // 所以路由只做 IO，判断全在 lib/state.ts。
 //
 // 【关于 mock】本路由走 callLLM（非流式）。mock 时 phase='evaluate' 的录好的响应会被回放。
-// 注意 evaluate 的 fixture 必须有：真实跑过一场之后的产物，不是手写。
+// 原稿评价来自历史录制，改后稿为明确标注的教学示例。
 
+import { isMockMode } from '@/lib/mode';
+import { demoSlotOfDoc } from '@/lib/seed-sync';
 import { q } from '@/lib/db';
 import { callLLM, LlmError, budgetLeft } from '@/lib/llm';
 import { loadSession, loadTurns, loadPersonas, loadClaimsOfDoc, loadAnchor, askedClaimIdsOf, loadBlocksOfDoc, personaOfTurn } from '@/lib/session';
@@ -191,6 +193,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       // 会把 a1 的追问再演一遍。库里已有几答是事实，重启不会改变它。
       // turnsBefore 是本次判分前取的，当前这一问此时 answer 还是空的，所以数出来的
       // 正好是"我前面答过几次"。
+      replaySlot: isMockMode() ? demoSlotOfDoc(session.docId)?.slot : undefined,
       replaySeq: turnsBefore.filter((t) => String(t.answer ?? '') !== '').length,
     });
   } catch (e) {

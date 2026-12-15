@@ -1,5 +1,5 @@
 {
-  "notes": "MOCK 回放：作答判分（score/gaps/locators/followup），共 5 条，按作答顺序回放。内容为**真实 key 对《录制回答稿》三段主问 + 两段追问原话的真实判分**，逐字落盘、未手改。mock 是序号驱动，不看答案内容 —— 但存证必须与屏幕上的答案对得上，否则判分卡会与回答自相矛盾。",
+  "notes": "原稿保留历史模型录制。改后稿为编写的固定教学示例，不能作为实时模型表现证据。",
   "seq": [
     {
       "inputHash": "a1",
@@ -143,6 +143,57 @@
           "target_claim_id": "5d67f01d-abe5-4bec-aba4-42ca4e2d78ea",
           "resolved": false
         }
+      }
+    },
+    {
+      "inputHash": "slot1-example-1",
+      "response": {
+        "score": 3,
+        "gaps": [
+          "改稿已给出 200 条留出样本。还要说明抽样、去重方法，并单列留出集上的准确率。"
+        ],
+        "locators": [
+          {
+            "kind": "quote",
+            "block_idx": 6,
+            "quote": "我们另留出 200 条未见样本作为独立测试集"
+          }
+        ],
+        "followup": null
+      }
+    },
+    {
+      "inputHash": "slot1-example-2",
+      "response": {
+        "score": 3,
+        "gaps": [
+          "给出拒答的触发条件，并分别统计误拒率和错误作答率。"
+        ],
+        "locators": [
+          {
+            "kind": "quote",
+            "block_idx": 3,
+            "quote": "并在提示词中要求模型仅依据检索片段作答"
+          }
+        ],
+        "followup": null
+      }
+    },
+    {
+      "inputHash": "slot1-example-3",
+      "response": {
+        "score": 3,
+        "gaps": [
+          "先在新领域独立采样，说明评测指标与原场景是否可比。"
+        ],
+        "locators": [
+          {
+            "kind": "quote",
+            "block_idx": 8,
+            "quote": "我们认为该方案可以推广到政务咨询、医疗导诊等其他垂直领域问答场景"
+          }
+        ],
+        "followup": null
       }
     }
   ]

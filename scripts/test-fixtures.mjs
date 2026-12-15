@@ -94,7 +94,7 @@ const BLOCKS = BLOCKS_BY_SLOT[0];
  * 而不是等到演示时"改后稿问出原版的问题"（那种错不报错、只答非所问）。
  */
 function slotOfSeqIndex(phase, index) {
-  if (!(phase in { claims: 1, personas: 1, report: 1 })) return 0;
+  if (!(phase in { claims: 1, personas: 1, report: 1, question: 1, evaluate: 1 })) return 0;
   const base0 = mockBaseOf(phase, 0);
   const base1 = mockBaseOf(phase, 1);
   if (index >= base1) return 1;

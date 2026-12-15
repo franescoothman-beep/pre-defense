@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { readUpstream } from './sse';
 import { HARD_LIMITS } from './state';
 import { isMockMode } from './mode';
+import { mockBaseOf } from './demo';
 
 /**
  * 四种阶段 + 一个提问阶段。
@@ -264,6 +265,7 @@ type CallInput = {
    * 供 claims / personas 这类「一次性、同请求内连续」的 phase 使用。
    */
   replaySeq?: number;
+  replaySlot?: 0 | 1;
   /**
    * 取消信号（流式专用）。客户端断开 SSE 连接时，路由拿它的 signal 传进来，
    * 让这里能直接掐掉上游请求——否则上游会继续跑满 30s 超时并继续消耗预算。
@@ -426,6 +428,15 @@ function takeSeq(input: CallInput): number {
   return seq;
 }
 
+function replayIndex(input: CallInput, seq: number, total: number): number {
+  if (input.phase !== 'question' && input.phase !== 'evaluate') return seq % total;
+  const split = mockBaseOf(input.phase, 1);
+  const start = input.replaySlot === 1 ? split : 0;
+  const count = (input.replaySlot === 1 ? total : split) - start;
+  if (count <= 0) throw new LlmError('E_MOCK_MISS', '缺少当前材料的回放数据。');
+  return start + seq % count;
+}
+
 async function callMock(input: CallInput): Promise<{ data: unknown; meta: CallMeta }> {
   const { loadFixture, loadAll } = await import('./mock');
   const all = loadAll(input.phase);
@@ -452,7 +463,7 @@ async function callMock(input: CallInput): Promise<{ data: unknown; meta: CallMe
     );
   }
 
-  const idx = seq % all.length;
+  const idx = replayIndex(input, seq, all.length);
   const entry = loadFixture(input.phase, idx);
   if (!entry) {
     throw new LlmError('E_MOCK_MISS', `演示模式下取不到「${input.phase}」的回放数据（第 ${idx + 1} 条）。`);
@@ -533,7 +544,7 @@ async function* streamBody(input: CallInput): AsyncGenerator<string, { data: unk
         `演示模式下「${input.phase}」没有任何回放数据。这通常意味着这个环节的 fixture 还没录 —— 演示模式只支持内置样例与固定回答顺序。`,
       );
     }
-    const idx = seq % all.length;
+    const idx = replayIndex(input, seq, all.length);
     const entry = loadFixture(input.phase, idx);
     if (!entry) {
       throw new LlmError('E_MOCK_MISS', `演示模式下取不到「${input.phase}」的回放数据（第 ${idx + 1} 条）。`);

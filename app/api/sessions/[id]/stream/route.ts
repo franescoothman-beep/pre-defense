@@ -15,6 +15,8 @@
 // 用 AbortController + 定时器：到点先发 error(timeout)，再关流。
 // 不这样做的话，一个卡住的上游会让连接挂到平台超时，用户看到的是"转圈到死"。
 
+import { isMockMode } from '@/lib/mode';
+import { demoSlotOfDoc } from '@/lib/seed-sync';
 import {
   encodeEvent,
   encodeComment,
@@ -218,7 +220,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         }
 
         // 优先取该评委负责的质疑类型；没有再退一步取任意类型（但锚点必须真实存在）
+        const round = mainsDoneOf(loadTurns(session.id)) + 1;
+        const replaySlot = isMockMode() ? demoSlotOfDoc(session.docId)?.slot : undefined;
+        // 固定题面必须对应固定引文。同一角色有多个高风险条目时，不能只靠排序。
+        const cue = [replaySlot === 1 ? '200 条未见样本' : '800 条评测集对召回', 'BERT 句向量召回', '推广到政务'][round - 1];
         const pick =
+          (replaySlot !== undefined && cue
+            ? candidates.find(r => r.type === persona.role && String(r.quote).includes(cue))
+            : undefined) ??
           candidates.find((r) => r.type === persona.role) ?? candidates[0];
 
         const claimId = String(pick.id);
@@ -266,7 +275,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
         // round = 主问序号（1 起）。追问继承所属主问的 round（见 lib/state.ts 顶部注释）：
         // 旧的 `Math.ceil(seq / judges)` 会把 quick 档的 3 个主问全塞进 round 1，
         // 于是"本轮追问几次"永远算错。
-        const round = mainsDoneOf(loadTurns(session.id)) + 1;
+
         q.run(
           `insert into turns(id, session_id, persona_id, seq, round, kind, question, answer, target_claim_id, created_at)
            values(?,?,?,?,?,?,?,?,?,?)`,
@@ -326,6 +335,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
           // 于是第 2 问又回放 q1 —— 屏幕上出现「许教授问的却是陈评委那句话」。
           // 录制中途重启服务是常态，序号必须从库里来。round 已经是 mainsDone+1，
           // 所以这里直接减 1；非 mock 时这个字段被忽略。
+          replaySlot,
           replaySeq: round - 1,
         });
 

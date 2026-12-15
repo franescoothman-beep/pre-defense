@@ -1,5 +1,5 @@
 {
-  "notes": "MOCK 回放：评委提问（3 条，同一场 quick 会话里的连问，序号驱动、不按内容路由 C15）。题面为真实 key 产出，逐字落盘。",
+  "notes": "原稿保留历史模型录制。改后稿为编写的固定教学示例，不能作为实时模型表现证据。",
   "seq": [
     {
       "inputHash": "q1",
@@ -17,6 +17,24 @@
       "inputHash": "q3",
       "response": {
         "question": "从教务问答这一个评测集，到政务、医疗等垂直领域的推广结论，中间缺了哪几步验证？"
+      }
+    },
+    {
+      "inputHash": "slot1-example-1",
+      "response": {
+        "question": "改稿新增了 200 条独立样本。如何抽取和去重？96.8% 对应哪组数据？"
+      }
+    },
+    {
+      "inputHash": "slot1-example-2",
+      "response": {
+        "question": "检索片段为空或不相关时，如何决定是否拒答？你会怎样测试这个策略？"
+      }
+    },
+    {
+      "inputHash": "slot1-example-3",
+      "response": {
+        "question": "从教务推广到政务或医疗之前，还需要哪些跨领域验证？"
       }
     }
   ]

@@ -110,7 +110,7 @@ test('种子的 content_hash 必须与 docx 真实字节对得上（否则库内
 // ── mockBaseOf：基址表 ──────────────────────────────────────────────────────
 
 test('mockBaseOf：每个 phase 的 slot 0 基址都是 0（老演示必须从第一条开始）', () => {
-  for (const phase of ['claims', 'personas', 'report'] as SlottedPhase[]) {
+  for (const phase of ['claims', 'personas', 'report', 'question', 'evaluate'] as SlottedPhase[]) {
     assert.equal(mockBaseOf(phase, 0), 0, `${phase} 的 slot 0 基址必须为 0`);
   }
 });
@@ -131,7 +131,7 @@ test('mockBaseOf：slot 1 的基址 = slot 0 的条数（追加而非重排）',
 
 test('mockBaseOf：槽位下标必须落在该 phase 的 seq 范围内（越界 = 回放会空转）', () => {
   const table = mockSlotBaseTable();
-  for (const phase of ['claims', 'personas', 'report'] as SlottedPhase[]) {
+  for (const phase of ['claims', 'personas', 'report', 'question', 'evaluate'] as SlottedPhase[]) {
     const seq = readSeq(phase);
     assert.ok(
       mockBaseOf(phase, 1) < seq.length,
@@ -148,7 +148,7 @@ test('mockBaseOf：槽位下标必须落在该 phase 的 seq 范围内（越界 
 test('mockBaseOf：未知 phase 直接抛错（不静默返回 0）', () => {
   // 返回 0 的话，"下标配错"会退化成"数据错"，排查时看到的是"回放串了"，
   // 而不是"根本没人配过这个 phase"。
-  assert.throws(() => mockBaseOf('question' as SlottedPhase, 0), /不认识 phase/);
+  assert.throws(() => mockBaseOf('stream' as SlottedPhase, 0), /不认识 phase/);
   assert.throws(() => mockBaseOf('nope' as SlottedPhase, 1), /不认识 phase/);
 });
 
@@ -186,7 +186,7 @@ test('quick 序列冻结：五个 fixture 的 slot 0 前缀 sha256 与基线一�
 
 test('quick 序列冻结：slot 1 条目全部追加在尾部（不是插进 slot 0 中间）', () => {
   const table = mockSlotBaseTable();
-  for (const phase of ['claims', 'personas', 'report'] as SlottedPhase[]) {
+  for (const phase of ['claims', 'personas', 'report', 'question', 'evaluate'] as SlottedPhase[]) {
     const seq = readSeq(phase);
     // slot 1 的条目数量必须等于 seq 尾部那一段
     const tail = seq.slice(table[phase][1]);
